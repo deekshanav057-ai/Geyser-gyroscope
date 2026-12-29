@@ -130,6 +130,9 @@
   let waveTimer = 0;
   let lightningTimer = 3.5;
   let lightningBolt = null;
+  let quakeTimer = 7.0;
+  let quakeTime = 0;
+  let rocks = [];
   let cores = [];
   let particles = [];
   let collectedCores = 0;
@@ -180,6 +183,9 @@
 
     waves = [];
     waveTimer = 2.2;
+    quakeTimer = 6.5;
+    quakeTime = 0;
+    rocks = [];
 
     // 5 staggered geysers across the basin
     geysers = [
@@ -787,6 +793,81 @@
       if (lightningBolt.life <= 0) lightningBolt = null;
     }
 
+    // Earthquake & Tectonic Disturbances
+    quakeTimer -= dt;
+    if (quakeTimer <= 0) {
+      quakeTime = 1.6;
+      quakeTimer = 6.5 + Math.random() * 5.0;
+      playTone(75, 0.45, "sawtooth", 0.06, 45);
+      // Spawn 2-3 falling rocks
+      const rockCount = 2 + Math.floor(Math.random() * 2);
+      for (let r = 0; r < rockCount; r++) {
+        rocks.push({
+          x: 60 + Math.random() * (W - 120),
+          y: -20 - Math.random() * 40,
+          vy: 120 + Math.random() * 90,
+          radius: 10 + Math.random() * 7,
+          rot: Math.random() * Math.PI
+        });
+      }
+    }
+    if (quakeTime > 0) {
+      quakeTime = Math.max(0, quakeTime - dt);
+      // Tectonic shift nudges unstabilized platforms
+      platforms.forEach((p) => {
+        if (!p.stabilized) {
+          p.angularVel += (Math.random() - 0.5) * 1.4 * dt;
+        }
+      });
+    }
+
+    // Falling rocks physics & collision
+    for (let i = rocks.length - 1; i >= 0; i--) {
+      const rk = rocks[i];
+      rk.vy += 260 * dt;
+      rk.y += rk.vy * dt;
+      rk.rot += 2.5 * dt;
+
+      if (Math.hypot(player.x - rk.x, player.y - rk.y) < player.radius + rk.radius) {
+        if (player.hitFlash <= 0) {
+          player.hitFlash = 0.5;
+          player.vy += 120;
+          player.vx += (player.x >= rk.x ? 1 : -1) * 140;
+          score = Math.max(0, score - 35);
+          combo = 1;
+          playTone(130, 0.18, "sawtooth", 0.07, 70);
+        }
+        rocks.splice(i, 1);
+        continue;
+      }
+      if (Math.hypot(drone.x - rk.x, drone.y - rk.y) < drone.radius + rk.radius) {
+        drone.vy += 110;
+        rocks.splice(i, 1);
+        continue;
+      }
+      if (rk.y > H + 30) rocks.splice(i, 1);
+    }
+
+    // Falling Rocks
+    rocks.forEach((rk) => {
+      ctx.save();
+      ctx.translate(rk.x, rk.y);
+      ctx.rotate(rk.rot);
+      ctx.fillStyle = "#3a2d28";
+      ctx.strokeStyle = "#ff7b2e";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(-rk.radius, -rk.radius * 0.4);
+      ctx.lineTo(0, -rk.radius);
+      ctx.lineTo(rk.radius, -rk.radius * 0.2);
+      ctx.lineTo(rk.radius * 0.6, rk.radius);
+      ctx.lineTo(-rk.radius * 0.7, rk.radius * 0.8);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    });
+
     // Particles
     for (let i = particles.length - 1; i >= 0; i--) {
       const p = particles[i];
@@ -801,6 +882,12 @@
 
   // ==================== RENDER LOOP ====================
   function render(timeSec) {
+    ctx.save();
+    if (quakeTime > 0) {
+      const mag = (quakeTime / 1.6) * 6;
+      ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
+    }
+
     // Underground Geothermal Cavern Background
     const bg = ctx.createLinearGradient(0, 0, 0, H);
     bg.addColorStop(0, "#050912");
@@ -1066,6 +1153,81 @@
       if (lightningBolt.life <= 0) lightningBolt = null;
     }
 
+    // Earthquake & Tectonic Disturbances
+    quakeTimer -= dt;
+    if (quakeTimer <= 0) {
+      quakeTime = 1.6;
+      quakeTimer = 6.5 + Math.random() * 5.0;
+      playTone(75, 0.45, "sawtooth", 0.06, 45);
+      // Spawn 2-3 falling rocks
+      const rockCount = 2 + Math.floor(Math.random() * 2);
+      for (let r = 0; r < rockCount; r++) {
+        rocks.push({
+          x: 60 + Math.random() * (W - 120),
+          y: -20 - Math.random() * 40,
+          vy: 120 + Math.random() * 90,
+          radius: 10 + Math.random() * 7,
+          rot: Math.random() * Math.PI
+        });
+      }
+    }
+    if (quakeTime > 0) {
+      quakeTime = Math.max(0, quakeTime - dt);
+      // Tectonic shift nudges unstabilized platforms
+      platforms.forEach((p) => {
+        if (!p.stabilized) {
+          p.angularVel += (Math.random() - 0.5) * 1.4 * dt;
+        }
+      });
+    }
+
+    // Falling rocks physics & collision
+    for (let i = rocks.length - 1; i >= 0; i--) {
+      const rk = rocks[i];
+      rk.vy += 260 * dt;
+      rk.y += rk.vy * dt;
+      rk.rot += 2.5 * dt;
+
+      if (Math.hypot(player.x - rk.x, player.y - rk.y) < player.radius + rk.radius) {
+        if (player.hitFlash <= 0) {
+          player.hitFlash = 0.5;
+          player.vy += 120;
+          player.vx += (player.x >= rk.x ? 1 : -1) * 140;
+          score = Math.max(0, score - 35);
+          combo = 1;
+          playTone(130, 0.18, "sawtooth", 0.07, 70);
+        }
+        rocks.splice(i, 1);
+        continue;
+      }
+      if (Math.hypot(drone.x - rk.x, drone.y - rk.y) < drone.radius + rk.radius) {
+        drone.vy += 110;
+        rocks.splice(i, 1);
+        continue;
+      }
+      if (rk.y > H + 30) rocks.splice(i, 1);
+    }
+
+    // Falling Rocks
+    rocks.forEach((rk) => {
+      ctx.save();
+      ctx.translate(rk.x, rk.y);
+      ctx.rotate(rk.rot);
+      ctx.fillStyle = "#3a2d28";
+      ctx.strokeStyle = "#ff7b2e";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(-rk.radius, -rk.radius * 0.4);
+      ctx.lineTo(0, -rk.radius);
+      ctx.lineTo(rk.radius, -rk.radius * 0.2);
+      ctx.lineTo(rk.radius * 0.6, rk.radius);
+      ctx.lineTo(-rk.radius * 0.7, rk.radius * 0.8);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    });
+
     // Particles
     particles.forEach((p) => {
       ctx.save();
@@ -1185,6 +1347,8 @@
     ctx.lineWidth = 2;
     ctx.beginPath(); ctx.arc(0, 0, 7, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     ctx.restore();
+
+    ctx.restore(); // End quake camera shake
   }
 
   function loop(now) {
