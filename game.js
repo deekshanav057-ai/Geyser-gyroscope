@@ -122,6 +122,8 @@
   let platforms = [];
   let dividers = []; // Split-pathway rock/basalt structures
   let hazards = [];  // Steam vent obstacles
+  let waves = [];    // Steam pressure waves
+  let waveTimer = 0;
   let cores = [];
   let particles = [];
   let collectedCores = 0;
@@ -167,10 +169,16 @@
     const isHard = level.id >= 5;
     const isMid = level.id >= 3;
 
+    waves = [];
+    waveTimer = 2.2;
+
+    // 5 staggered geysers across the basin
     geysers = [
-      { x: W * (isMid ? 0.16 : 0.18), width: isHard ? 68 : 80, strength: 420 * strengthBoost, phase: 0 },
-      { x: W * 0.5, width: isHard ? 82 : 98, strength: 520 * strengthBoost, phase: 1.4 },
-      { x: W * (isMid ? 0.84 : 0.82), width: isHard ? 68 : 80, strength: 420 * strengthBoost, phase: 2.8 }
+      { x: W * 0.12, width: isHard ? 58 : 70, strength: 390 * strengthBoost, phase: 0 },
+      { x: W * 0.31, width: isHard ? 64 : 76, strength: 430 * strengthBoost, phase: 0.9 },
+      { x: W * 0.5, width: isHard ? 80 : 96, strength: 520 * strengthBoost, phase: 1.8 },
+      { x: W * 0.69, width: isHard ? 64 : 76, strength: 430 * strengthBoost, phase: 2.7 },
+      { x: W * 0.88, width: isHard ? 58 : 70, strength: 390 * strengthBoost, phase: 3.6 }
     ];
 
     // Split-pathway basalt divider in center-lower basin
@@ -234,9 +242,10 @@
   }
 
   function checkBeaconUnlock() {
-    const allPlats = platforms.every((p) => p.stabilized);
+    // Multiple stabilization routes: stabilize any 3 of 5 platforms + collect all 3 cores
+    const stabCount = platforms.filter((p) => p.stabilized).length;
     const allCores = collectedCores === cores.length;
-    if (allPlats && allCores && !beacon.active) {
+    if (stabCount >= 3 && allCores && !beacon.active) {
       beacon.active = true;
       playTone(740, 0.22, "triangle", 0.08, 1046);
     }
@@ -513,6 +522,21 @@
         );
       }
     });
+
+    // Steam pressure waves sweeping upward from basin floor
+    waveTimer -= dt;
+    if (waveTimer <= 0) {
+      waves.push({ y: H - 10, vy: -190, alpha: 0.75 });
+      waveTimer = 4.2;
+    }
+    for (let i = waves.length - 1; i >= 0; i--) {
+      const w = waves[i];
+      w.y += w.vy * dt;
+      w.alpha = Math.max(0, w.y / H);
+      if (Math.abs(player.y - w.y) < 18) player.vy -= 210 * dt;
+      if (Math.abs(drone.y - w.y) < 18) drone.vy -= 210 * dt;
+      if (w.y < 20) waves.splice(i, 1);
+    }
 
     // Integrate & damp
     player.vx *= Math.pow(0.24, dt);
@@ -830,6 +854,18 @@
       ctx.roundRect(g.x - g.width * 0.56, H - 20, g.width * 1.12, 18, 6);
       ctx.fill();
       ctx.stroke();
+    });
+
+    // Steam Pressure Waves
+    waves.forEach((w) => {
+      ctx.save();
+      ctx.strokeStyle = `rgba(95, 242, 255, ${w.alpha * 0.45})`;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(0, w.y);
+      ctx.lineTo(W, w.y);
+      ctx.stroke();
+      ctx.restore();
     });
 
     // Steam Vent Obstacles
