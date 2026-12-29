@@ -1,7 +1,7 @@
 // ==================== GEYSER GYROSCOPE GAMEPLAY ENGINE ====================
-// Features: Vent-steam gyroscope system with 3 rotating gimbal rings,
-// smooth spring-damped rotation, dynamic platform balancing, visual feedback,
-// keyboard/mouse/gyroscope controls, and Web Audio SFX.
+// Features: Platform stabilization puzzle, collision detection, steam vent
+// obstacles, live scoring system, completion sequence, vent-steam gimbal
+// rings, keyboard/mouse/gyroscope controls, and Web Audio SFX.
 
 (function () {
   const canvas = document.getElementById("game-canvas");
@@ -14,6 +14,7 @@
   // HUD & Overlay references
   const hudLevel = document.getElementById("hud-level");
   const hudCores = document.getElementById("hud-cores");
+  const hudScore = document.getElementById("hud-score");
   const hudTimer = document.getElementById("hud-timer");
   const hudTilt = document.getElementById("hud-tilt");
   const hudPressureFill = document.getElementById("hud-pressure-fill");
@@ -26,7 +27,7 @@
   const clearTime = document.getElementById("clear-time");
   const clearScore = document.getElementById("clear-score");
 
-  // Web Audio synthesizer for crisp SFX
+  // Web Audio synthesizer
   let audioCtx = null;
   let soundOn = true;
 
@@ -72,6 +73,7 @@
   let rafId = null;
   let lastTime = 0;
   let elapsed = 0;
+  let score = 0;
   let currentLevel = null;
 
   // Input state
@@ -95,12 +97,14 @@
     overheated: false,
     boostActive: false,
     ventActive: false,
-    groundedPlatform: null
+    groundedPlatform: null,
+    hitFlash: 0
   };
 
   // Environment entities
   let geysers = [];
   let platforms = [];
+  let hazards = []; // Steam vent obstacles
   let cores = [];
   let particles = [];
   let collectedCores = 0;
@@ -116,6 +120,7 @@
     currentLevel = level;
     collectedCores = 0;
     elapsed = 0;
+    score = 0;
     paused = false;
     cleared = false;
     particles = [];
@@ -131,6 +136,7 @@
     player.pressure = 18;
     player.overheated = false;
     player.groundedPlatform = null;
+    player.hitFlash = 0;
 
     const strengthBoost = 1 + (level.id - 1) * 0.08;
     const isHard = level.id >= 5;
@@ -142,11 +148,17 @@
       { x: W * (isMid ? 0.84 : 0.82), width: isHard ? 68 : 80, strength: 420 * strengthBoost, phase: 2.8 }
     ];
 
-    // Dynamic balancing platforms
+    // Dynamic balancing platforms (stabilize all to unlock beacon)
     platforms = [
-      { x: W * 0.5, y: H * 0.72, width: isHard ? 140 : 170, angle: 0, angularVel: 0, maxAngle: 0.42 },
-      { x: W * 0.25, y: H * 0.48, width: isHard ? 115 : 135, angle: 0, angularVel: 0, maxAngle: 0.42 },
-      { x: W * 0.75, y: H * 0.48, width: isHard ? 115 : 135, angle: 0, angularVel: 0, maxAngle: 0.42 }
+      { x: W * 0.5, y: H * 0.72, width: isHard ? 140 : 170, angle: 0.14, angularVel: 0, maxAngle: 0.42, stabProgress: 0, stabilized: false },
+      { x: W * 0.25, y: H * 0.48, width: isHard ? 115 : 135, angle: -0.16, angularVel: 0, maxAngle: 0.42, stabProgress: 0, stabilized: false },
+      { x: W * 0.75, y: H * 0.48, width: isHard ? 115 : 135, angle: 0.16, angularVel: 0, maxAngle: 0.42, stabProgress: 0, stabilized: false }
+    ];
+
+    // Steam vent obstacles (periodic horizontal/vertical steam bursts)
+    hazards = [
+      { x: W * 0.37, y: H * 0.61, radius: 16, jetLen: 88, dirX: 0, dirY: -1, phase: 0.3, period: 3.4 },
+      { x: W * 0.63, y: H * 0.61, radius: 16, jetLen: 88, dirX: 0, dirY: -1, phase: 2.0, period: 3.4 }
     ];
 
     const moveAmp = isHard ? 55 : isMid ? 28 : 0;
@@ -162,6 +174,7 @@
 
   function updateHud() {
     if (hudCores) hudCores.textContent = `${collectedCores} / ${cores.length}`;
+    if (hudScore) hudScore.textContent = String(score);
     if (hudTimer) hudTimer.textContent = formatTime(elapsed);
     if (hudTilt) hudTilt.textContent = `${Math.round((player.tilt * 180) / Math.PI)}°`;
     if (hudPressureFill) {
@@ -184,15 +197,42 @@
     }
   }
 
+  function checkBeaconUnlock() {
+    const allPlats = platforms.every((p) => p.stabilized);
+    const allCores = collectedCores === cores.length;
+    if (allPlats && allCores && !beacon.active) {
+      beacon.active = true;
+      playTone(740, 0.22, "triangle", 0.08, 1046);
+    }
+  }
+
   function completeSector() {
     if (cleared) return;
     cleared = true;
+
+    // Celebratory particle burst at beacon
+    for (let i = 0; i < 28; i++) {
+      const ang = (Math.PI * 2 * i) / 28;
+      spawnParticle(
+        beacon.x,
+        beacon.y,
+        Math.cos(ang) * (90 + Math.random() * 120),
+        Math.sin(ang) * (90 + Math.random() * 120),
+        4 + Math.random() * 4,
+        i % 2 === 0 ? "rgba(105, 240, 174, 0.95)" : "rgba(255, 213, 128, 0.95)",
+        0.8
+      );
+    }
+
     playTone(523.25, 0.18, "triangle", 0.09);
     setTimeout(() => playTone(659.25, 0.18, "triangle", 0.09), 110);
     setTimeout(() => playTone(783.99, 0.32, "triangle", 0.1), 220);
 
-    const stars = elapsed <= 18 ? 3 : elapsed <= 32 ? 2 : 1;
-    const score = Math.max(250, Math.round(1500 - elapsed * 18 + stars * 300));
+    const stars = elapsed <= 24 ? 3 : elapsed <= 42 ? 2 : 1;
+    const timeBonus = Math.max(0, Math.round(600 - elapsed * 10));
+    const finalScore = score + timeBonus + stars * 200;
+    score = finalScore;
+    updateHud();
 
     if (clearStars) {
       clearStars.innerHTML = "";
@@ -201,11 +241,11 @@
       }
     }
     if (clearTime) clearTime.textContent = formatTime(elapsed);
-    if (clearScore) clearScore.textContent = String(score);
+    if (clearScore) clearScore.textContent = String(finalScore);
     if (clearOverlay) clearOverlay.hidden = false;
 
     if (typeof window.onSectorCleared === "function" && currentLevel) {
-      window.onSectorCleared(currentLevel.id, stars, elapsed, score);
+      window.onSectorCleared(currentLevel.id, stars, elapsed, finalScore);
     }
   }
 
@@ -316,6 +356,7 @@
   function update(dt, timeSec) {
     elapsed += dt;
     ventCooldownSfx = Math.max(0, ventCooldownSfx - dt);
+    player.hitFlash = Math.max(0, player.hitFlash - dt);
 
     let steer = 0;
     if (keys.left) steer -= 1;
@@ -374,7 +415,6 @@
     if (keys.vent) {
       player.pressure = Math.max(0, player.pressure - 62 * dt);
       if (player.pressure <= 35) player.overheated = false;
-      // Venting actively dampens tilt & stabilizes angular velocity
       player.angularVel *= Math.pow(0.02, dt);
       player.tilt *= Math.pow(0.18, dt);
 
@@ -383,7 +423,6 @@
         ventCooldownSfx = 0.14;
       }
 
-      // Twin lateral steam vent jets
       for (const side of [-1, 1]) {
         spawnParticle(
           player.x + side * (player.radius + 2),
@@ -425,13 +464,13 @@
     player.x += player.vx * dt;
     player.y += player.vy * dt;
 
-    // Rotating gimbal rings (outer, mid, inner)
+    // Rotating gimbal rings
     const speedFactor = Math.abs(player.vx) * 0.012 + (wantsBoost ? 4.5 : 0) + (keys.vent ? 3.0 : 0);
     player.gimbalOuter += (1.1 + speedFactor * 0.45) * dt;
     player.gimbalMid -= (2.4 + speedFactor * 0.85) * dt;
     player.gimbalInner += (4.8 + speedFactor * 1.4) * dt;
 
-    // Platform balancing physics & collision
+    // Platform balancing puzzle & collision detection
     player.groundedPlatform = null;
     platforms.forEach((plat) => {
       const halfW = plat.width / 2;
@@ -444,17 +483,67 @@
         player.vy = 0;
         player.groundedPlatform = plat;
 
-        // Player weight applies torque proportional to offset from center
-        const offsetNorm = Math.max(-1, Math.min(1, dx / halfW));
-        plat.angularVel += offsetNorm * 1.85 * dt;
-        // Slide slightly along tilted platform
-        player.vx += Math.sin(plat.angle) * 240 * dt;
+        if (!plat.stabilized) {
+          const offsetNorm = Math.max(-1, Math.min(1, dx / halfW));
+          plat.angularVel += offsetNorm * 1.85 * dt;
+          player.vx += Math.sin(plat.angle) * 240 * dt;
+
+          // Hold platform level to stabilize it
+          if (Math.abs(plat.angle) < 0.08) {
+            plat.stabProgress = Math.min(1, plat.stabProgress + dt / 1.1);
+            if (plat.stabProgress >= 1) {
+              plat.stabilized = true;
+              plat.angle = 0;
+              plat.angularVel = 0;
+              score += 250;
+              playTone(540, 0.2, "triangle", 0.09, 810);
+              checkBeaconUnlock();
+            }
+          } else {
+            plat.stabProgress = Math.max(0, plat.stabProgress - dt * 0.4);
+          }
+        }
+      } else if (!plat.stabilized) {
+        plat.stabProgress = Math.max(0, plat.stabProgress - dt * 0.25);
       }
 
-      // Spring-damper restoring torque on platform
-      plat.angularVel += -plat.angle * 3.2 * dt;
-      plat.angularVel *= Math.pow(0.18, dt);
-      plat.angle = Math.max(-plat.maxAngle, Math.min(plat.maxAngle, plat.angle + plat.angularVel * dt));
+      if (!plat.stabilized) {
+        plat.angularVel += -plat.angle * 3.2 * dt;
+        plat.angularVel *= Math.pow(0.18, dt);
+        plat.angle = Math.max(-plat.maxAngle, Math.min(plat.maxAngle, plat.angle + plat.angularVel * dt));
+      }
+    });
+
+    // Steam vent obstacle collision detection
+    hazards.forEach((h) => {
+      const cycle = ((timeSec + h.phase) % h.period) / h.period; // 0..1
+      const erupting = cycle > 0.62;
+
+      // Solid collision with nozzle body
+      const distNozzle = Math.hypot(player.x - h.x, player.y - h.y);
+      const minDist = player.radius + h.radius;
+      if (distNozzle < minDist && distNozzle > 0.01) {
+        const nx = (player.x - h.x) / distNozzle;
+        const ny = (player.y - h.y) / distNozzle;
+        player.x = h.x + nx * minDist;
+        player.y = h.y + ny * minDist;
+        player.vx += nx * 180;
+        player.vy += ny * 180;
+      }
+
+      // Erupting steam jet hazard collision
+      if (erupting) {
+        const inJetX = Math.abs(player.x - h.x) < player.radius + 14;
+        const inJetY = player.y < h.y && player.y > h.y - h.jetLen - player.radius;
+        if (inJetX && inJetY && player.hitFlash <= 0) {
+          player.hitFlash = 0.6;
+          player.vy = -260;
+          player.vx += (player.x >= h.x ? 1 : -1) * 190;
+          player.pressure = Math.min(100, player.pressure + 26);
+          score = Math.max(0, score - 50);
+          playTone(150, 0.22, "sawtooth", 0.07, 80);
+        }
+      }
     });
 
     // Arena walls
@@ -472,6 +561,7 @@
       if (Math.hypot(player.x - c.x, player.y - cy) < player.radius + 18) {
         c.collected = true;
         collectedCores += 1;
+        score += 200;
         playTone(620 + collectedCores * 90, 0.16, "triangle", 0.08, 880 + collectedCores * 90);
         for (let i = 0; i < 16; i++) {
           const ang = (Math.PI * 2 * i) / 16;
@@ -485,9 +575,7 @@
             0.65
           );
         }
-        if (collectedCores === cores.length) {
-          beacon.active = true;
-        }
+        checkBeaconUnlock();
       }
     });
 
@@ -566,27 +654,67 @@
       ctx.stroke();
     });
 
+    // Steam Vent Obstacles
+    hazards.forEach((h) => {
+      const cycle = ((timeSec + h.phase) % h.period) / h.period;
+      const warning = cycle > 0.42 && cycle <= 0.62;
+      const erupting = cycle > 0.62;
+
+      if (erupting) {
+        const jGrad = ctx.createLinearGradient(h.x, h.y, h.x, h.y - h.jetLen);
+        jGrad.addColorStop(0, "rgba(255, 107, 43, 0.9)");
+        jGrad.addColorStop(1, "rgba(255, 220, 180, 0)");
+        ctx.fillStyle = jGrad;
+        ctx.fillRect(h.x - 12, h.y - h.jetLen, 24, h.jetLen);
+      } else if (warning) {
+        ctx.strokeStyle = "rgba(255, 184, 77, 0.7)";
+        ctx.lineWidth = 2;
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        ctx.moveTo(h.x, h.y);
+        ctx.lineTo(h.x, h.y - h.jetLen * 0.65);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      ctx.fillStyle = "#221a18";
+      ctx.strokeStyle = erupting ? "#ff5c38" : warning ? "#ffd580" : "#8c6239";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(h.x, h.y, h.radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    });
+
     // Dynamic Balancing Platforms
     platforms.forEach((plat) => {
       const absAng = Math.abs(plat.angle);
       const isBalanced = absAng < 0.08;
       const isDanger = absAng > 0.28;
-      const strokeCol = isDanger ? "#ff6b2b" : isBalanced ? "#69f0ae" : "#ffd580";
+      const strokeCol = plat.stabilized ? "#69f0ae" : isDanger ? "#ff6b2b" : isBalanced ? "#69f0ae" : "#ffd580";
 
       ctx.save();
       ctx.translate(plat.x, plat.y);
       ctx.rotate(plat.angle);
 
-      // Platform body
-      ctx.fillStyle = player.groundedPlatform === plat ? "rgba(22, 48, 68, 0.96)" : "rgba(14, 31, 45, 0.9)";
+      ctx.fillStyle = plat.stabilized
+        ? "rgba(22, 62, 52, 0.95)"
+        : player.groundedPlatform === plat
+          ? "rgba(22, 48, 68, 0.96)"
+          : "rgba(14, 31, 45, 0.9)";
       ctx.strokeStyle = strokeCol;
-      ctx.lineWidth = 2.5;
+      ctx.lineWidth = plat.stabilized ? 3 : 2.5;
       ctx.beginPath();
       ctx.roundRect(-plat.width / 2, -6, plat.width, 12, 6);
       ctx.fill();
       ctx.stroke();
 
-      // Center pivot & balance indicator
+      // Stabilization progress bar on platform
+      if (!plat.stabilized && plat.stabProgress > 0) {
+        ctx.fillStyle = "#69f0ae";
+        ctx.fillRect(-plat.width / 2 + 6, -3, (plat.width - 12) * plat.stabProgress, 6);
+      }
+
       ctx.fillStyle = strokeCol;
       ctx.beginPath();
       ctx.arc(0, 0, 4, 0, Math.PI * 2);
@@ -628,12 +756,11 @@
       ctx.restore();
     });
 
-    // Player Vent-Steam Gyroscope Character (3 Rotating Gimbal Rings)
+    // Player Vent-Steam Gyroscope Character
     ctx.save();
     ctx.translate(player.x, player.y);
     ctx.rotate(player.tilt);
 
-    // Thruster flame
     if (player.boostActive) {
       const flame = ctx.createRadialGradient(0, 24, 2, 0, 34, 28);
       flame.addColorStop(0, "#fff2b2");
@@ -643,7 +770,6 @@
       ctx.beginPath(); ctx.arc(0, 30, 26, 0, Math.PI * 2); ctx.fill();
     }
 
-    // Venting aura ring
     if (player.ventActive) {
       ctx.strokeStyle = "rgba(95, 242, 255, 0.55)";
       ctx.lineWidth = 2;
@@ -652,10 +778,10 @@
       ctx.stroke();
     }
 
-    // 1. Outer Brass Gimbal Ring (rotating with cardinal ticks)
+    // 1. Outer Brass Gimbal Ring
     ctx.save();
     ctx.rotate(player.gimbalOuter);
-    ctx.strokeStyle = player.overheated ? "#ff5c38" : "#ffd580";
+    ctx.strokeStyle = player.hitFlash > 0 || player.overheated ? "#ff5c38" : "#ffd580";
     ctx.lineWidth = 4.5;
     ctx.beginPath(); ctx.arc(0, 0, player.radius, 0, Math.PI * 2); ctx.stroke();
     for (let i = 0; i < 4; i++) {
@@ -689,10 +815,10 @@
     ctx.lineWidth = 2.5;
     ctx.beginPath(); ctx.arc(0, 0, 9.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
 
-    ctx.fillStyle = player.overheated ? "#ff5c38" : player.ventActive ? "#69f0ae" : "#5ff2ff";
+    ctx.fillStyle = player.hitFlash > 0 || player.overheated ? "#ff5c38" : player.ventActive ? "#69f0ae" : "#5ff2ff";
     ctx.beginPath(); ctx.arc(0, 0, 4.5, 0, Math.PI * 2); ctx.fill();
 
-    // On-player Pressure Arc Gauge
+    // Pressure Arc Gauge
     const pRatio = Math.max(0, Math.min(1, player.pressure / 100));
     ctx.strokeStyle = player.overheated ? "#ff5c38" : "rgba(255, 213, 128, 0.75)";
     ctx.lineWidth = 2;
