@@ -30,6 +30,10 @@
   const clearStars = document.getElementById("clear-stars");
   const clearTime = document.getElementById("clear-time");
   const clearScore = document.getElementById("clear-score");
+  const victoryOverlay = document.getElementById("victory-overlay");
+  const victoryStars = document.getElementById("victory-stars");
+  const victoryTime = document.getElementById("victory-time");
+  const victoryScore = document.getElementById("victory-score");
 
   // Web Audio synthesizer
   let audioCtx = null;
@@ -155,6 +159,7 @@
   function hideOverlays() {
     if (pauseOverlay) pauseOverlay.hidden = true;
     if (clearOverlay) clearOverlay.hidden = true;
+    if (victoryOverlay) victoryOverlay.hidden = true;
   }
 
   function setupLevel(level) {
@@ -348,15 +353,35 @@
     score = finalScore;
     updateHud();
 
-    if (clearStars) {
-      clearStars.innerHTML = "";
-      for (let i = 0; i < 3; i++) {
-        clearStars.innerHTML += i < stars ? "&#9733;" : '<span style="opacity:0.25">&#9733;</span>';
+    const starsHtml = [0, 1, 2]
+      .map((i) => (i < stars ? "&#9733;" : '<span style="opacity:0.25">&#9733;</span>'))
+      .join("");
+
+    const isFinalMission = currentLevel && currentLevel.id === 6;
+    if (isFinalMission && victoryOverlay) {
+      // Grand victory particle fountain at central observatory core
+      for (let i = 0; i < 42; i++) {
+        const ang = (Math.PI * 2 * i) / 42;
+        spawnParticle(
+          W * 0.5,
+          H * 0.48,
+          Math.cos(ang) * (110 + Math.random() * 140),
+          Math.sin(ang) * (110 + Math.random() * 140),
+          4 + Math.random() * 5,
+          i % 3 === 0 ? "#69f0ae" : i % 3 === 1 ? "#ffd580" : "#5ff2ff",
+          1.1
+        );
       }
+      if (victoryStars) victoryStars.innerHTML = starsHtml;
+      if (victoryTime) victoryTime.textContent = formatTime(elapsed);
+      if (victoryScore) victoryScore.textContent = String(finalScore);
+      victoryOverlay.hidden = false;
+    } else {
+      if (clearStars) clearStars.innerHTML = starsHtml;
+      if (clearTime) clearTime.textContent = formatTime(elapsed);
+      if (clearScore) clearScore.textContent = String(finalScore);
+      if (clearOverlay) clearOverlay.hidden = false;
     }
-    if (clearTime) clearTime.textContent = formatTime(elapsed);
-    if (clearScore) clearScore.textContent = String(finalScore);
-    if (clearOverlay) clearOverlay.hidden = false;
 
     if (typeof window.onSectorCleared === "function" && currentLevel) {
       window.onSectorCleared(currentLevel.id, stars, elapsed, finalScore);

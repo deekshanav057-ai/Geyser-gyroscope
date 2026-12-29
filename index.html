@@ -352,6 +352,25 @@
           </div>
         </div>
 
+        <!-- Final Mission Victory / Ending Sequence Overlay -->
+        <div id="victory-overlay" class="arena-overlay" hidden>
+          <div class="overlay-card">
+            <span class="panel-kicker">CENTRAL CORE STABILIZED</span>
+            <h3 class="overlay-title">MISSION COMPLETE</h3>
+            <div class="clear-stars" id="victory-stars" aria-label="Final mission stars">&#9733;&#9733;&#9733;</div>
+            <p class="launch-desc" style="margin-bottom:16px;">The Aether Crown observatory is in perfect equilibrium. All geothermal pressure waves have been neutralized.</p>
+            <div class="clear-stats">
+              <div><span class="hud-label">FINAL TIME</span><strong id="victory-time">00:00</strong></div>
+              <div><span class="hud-label">FINAL SCORE</span><strong id="victory-score">0</strong></div>
+            </div>
+            <div class="overlay-actions">
+              <button id="btn-victory-replay" class="btn btn-primary btn-compact" type="button">PLAY AGAIN</button>
+              <button id="btn-victory-levels" class="btn btn-secondary" type="button">LEVELS</button>
+              <button id="btn-victory-menu" class="btn btn-secondary" type="button">MAIN MENU</button>
+            </div>
+          </div>
+        </div>
+
         <div class="arena-hint" id="arena-hint">
           Gyro 1: <kbd>A</kbd><kbd>D</kbd> + <kbd>SPACE</kbd> &bull;
           Gyro 2: <kbd>J</kbd><kbd>L</kbd> + <kbd>I</kbd> &bull;

@@ -302,6 +302,15 @@ if (btnReplay) btnReplay.addEventListener("click", () => window.GeyserGame && wi
 const btnClearLevels = document.getElementById("btn-clear-levels");
 if (btnClearLevels) btnClearLevels.addEventListener("click", () => showScreen("levels-screen"));
 
+const btnVictoryReplay = document.getElementById("btn-victory-replay");
+if (btnVictoryReplay) btnVictoryReplay.addEventListener("click", () => window.GeyserGame && window.GeyserGame.restart());
+
+const btnVictoryLevels = document.getElementById("btn-victory-levels");
+if (btnVictoryLevels) btnVictoryLevels.addEventListener("click", () => showScreen("levels-screen"));
+
+const btnVictoryMenu = document.getElementById("btn-victory-menu");
+if (btnVictoryMenu) btnVictoryMenu.addEventListener("click", () => showScreen("title-screen"));
+
 const btnNextLevel = document.getElementById("btn-next-level");
 if (btnNextLevel) {
   btnNextLevel.addEventListener("click", () => {
