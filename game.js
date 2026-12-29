@@ -1,7 +1,7 @@
 // ==================== GEYSER GYROSCOPE GAMEPLAY ENGINE ====================
-// Features: Player gyroscope character, 2D physics, keyboard/mouse/gyro input,
-// level-specific geyser layouts, stabilization beacon, pause/clear overlays,
-// timer/score tracking, and Web Audio SFX.
+// Features: Vent-steam gyroscope system with 3 rotating gimbal rings,
+// smooth spring-damped rotation, dynamic platform balancing, visual feedback,
+// keyboard/mouse/gyroscope controls, and Web Audio SFX.
 
 (function () {
   const canvas = document.getElementById("game-canvas");
@@ -26,7 +26,7 @@
   const clearTime = document.getElementById("clear-time");
   const clearScore = document.getElementById("clear-score");
 
-  // Simple Web Audio synthesizer for crisp SFX
+  // Web Audio synthesizer for crisp SFX
   let audioCtx = null;
   let soundOn = true;
 
@@ -88,18 +88,23 @@
     radius: 26,
     tilt: 0,
     angularVel: 0,
-    spinAngle: 0,
+    gimbalOuter: 0,
+    gimbalMid: 0,
+    gimbalInner: 0,
     pressure: 18,
     overheated: false,
     boostActive: false,
-    ventActive: false
+    ventActive: false,
+    groundedPlatform: null
   };
 
   // Environment entities
   let geysers = [];
+  let platforms = [];
   let cores = [];
   let particles = [];
   let collectedCores = 0;
+  let ventCooldownSfx = 0;
   const beacon = { x: W / 2, y: 68, radius: 28, active: false };
 
   function hideOverlays() {
@@ -118,13 +123,14 @@
     hideOverlays();
 
     player.x = W / 2;
-    player.y = H * 0.62;
+    player.y = H * 0.58;
     player.vx = 0;
     player.vy = 0;
     player.tilt = 0;
     player.angularVel = 0;
     player.pressure = 18;
     player.overheated = false;
+    player.groundedPlatform = null;
 
     const strengthBoost = 1 + (level.id - 1) * 0.08;
     const isHard = level.id >= 5;
@@ -136,11 +142,18 @@
       { x: W * (isMid ? 0.84 : 0.82), width: isHard ? 68 : 80, strength: 420 * strengthBoost, phase: 2.8 }
     ];
 
+    // Dynamic balancing platforms
+    platforms = [
+      { x: W * 0.5, y: H * 0.72, width: isHard ? 140 : 170, angle: 0, angularVel: 0, maxAngle: 0.42 },
+      { x: W * 0.25, y: H * 0.48, width: isHard ? 115 : 135, angle: 0, angularVel: 0, maxAngle: 0.42 },
+      { x: W * 0.75, y: H * 0.48, width: isHard ? 115 : 135, angle: 0, angularVel: 0, maxAngle: 0.42 }
+    ];
+
     const moveAmp = isHard ? 55 : isMid ? 28 : 0;
     cores = [
-      { baseX: W * 0.18, x: W * 0.18, y: H * 0.3, collected: false, bob: 0, amp: moveAmp },
-      { baseX: W * 0.5, x: W * 0.5, y: H * 0.28, collected: false, bob: 1.8, amp: moveAmp * 0.6 },
-      { baseX: W * 0.82, x: W * 0.82, y: H * 0.3, collected: false, bob: 3.1, amp: moveAmp }
+      { baseX: W * 0.18, x: W * 0.18, y: H * 0.28, collected: false, bob: 0, amp: moveAmp },
+      { baseX: W * 0.5, x: W * 0.5, y: H * 0.25, collected: false, bob: 1.8, amp: moveAmp * 0.6 },
+      { baseX: W * 0.82, x: W * 0.82, y: H * 0.28, collected: false, bob: 3.1, amp: moveAmp }
     ];
 
     if (hudLevel) hudLevel.textContent = `${level.code} — ${level.name}`;
@@ -302,6 +315,7 @@
   // ==================== UPDATE LOOP ====================
   function update(dt, timeSec) {
     elapsed += dt;
+    ventCooldownSfx = Math.max(0, ventCooldownSfx - dt);
 
     let steer = 0;
     if (keys.left) steer -= 1;
@@ -319,10 +333,10 @@
 
     steer = Math.max(-1, Math.min(1, steer));
 
-    // Tilt physics
+    // Smooth spring-damped gyroscope rotation
     const targetTilt = steer * 0.58;
-    player.angularVel += (targetTilt - player.tilt) * 14 * dt;
-    player.angularVel *= Math.pow(0.08, dt);
+    player.angularVel += (targetTilt - player.tilt) * 16 * dt;
+    player.angularVel *= Math.pow(0.06, dt);
     player.tilt += player.angularVel * dt;
 
     // Movement physics
@@ -355,20 +369,32 @@
       }
     }
 
-    // Vent steam
+    // Vent-Steam Gyroscope Stabilization
     player.ventActive = keys.vent;
     if (keys.vent) {
-      player.pressure = Math.max(0, player.pressure - 60 * dt);
+      player.pressure = Math.max(0, player.pressure - 62 * dt);
       if (player.pressure <= 35) player.overheated = false;
-      spawnParticle(
-        player.x + (Math.random() - 0.5) * 32,
-        player.y + (Math.random() - 0.5) * 14,
-        (Math.random() - 0.5) * 160,
-        -40 - Math.random() * 80,
-        8 + Math.random() * 8,
-        "rgba(95, 242, 255, 0.45)",
-        0.55
-      );
+      // Venting actively dampens tilt & stabilizes angular velocity
+      player.angularVel *= Math.pow(0.02, dt);
+      player.tilt *= Math.pow(0.18, dt);
+
+      if (ventCooldownSfx <= 0) {
+        playTone(420, 0.12, "sine", 0.03, 210);
+        ventCooldownSfx = 0.14;
+      }
+
+      // Twin lateral steam vent jets
+      for (const side of [-1, 1]) {
+        spawnParticle(
+          player.x + side * (player.radius + 2),
+          player.y + (Math.random() - 0.5) * 8,
+          side * (140 + Math.random() * 90),
+          -20 + (Math.random() - 0.5) * 40,
+          7 + Math.random() * 7,
+          "rgba(95, 242, 255, 0.52)",
+          0.45
+        );
+      }
     } else if (!wantsBoost) {
       player.pressure = Math.max(10, player.pressure - 14 * dt);
       if (player.pressure <= 45) player.overheated = false;
@@ -398,7 +424,38 @@
     player.vy *= Math.pow(0.55, dt);
     player.x += player.vx * dt;
     player.y += player.vy * dt;
-    player.spinAngle += (2.4 + Math.abs(player.vx) * 0.012 + (wantsBoost ? 4 : 0)) * dt;
+
+    // Rotating gimbal rings (outer, mid, inner)
+    const speedFactor = Math.abs(player.vx) * 0.012 + (wantsBoost ? 4.5 : 0) + (keys.vent ? 3.0 : 0);
+    player.gimbalOuter += (1.1 + speedFactor * 0.45) * dt;
+    player.gimbalMid -= (2.4 + speedFactor * 0.85) * dt;
+    player.gimbalInner += (4.8 + speedFactor * 1.4) * dt;
+
+    // Platform balancing physics & collision
+    player.groundedPlatform = null;
+    platforms.forEach((plat) => {
+      const halfW = plat.width / 2;
+      const dx = player.x - plat.x;
+      const onX = Math.abs(dx) <= halfW + player.radius * 0.45;
+      const surfaceY = plat.y + Math.tan(plat.angle) * dx;
+
+      if (onX && player.vy >= 0 && player.y + player.radius >= surfaceY - 6 && player.y + player.radius <= surfaceY + 18) {
+        player.y = surfaceY - player.radius;
+        player.vy = 0;
+        player.groundedPlatform = plat;
+
+        // Player weight applies torque proportional to offset from center
+        const offsetNorm = Math.max(-1, Math.min(1, dx / halfW));
+        plat.angularVel += offsetNorm * 1.85 * dt;
+        // Slide slightly along tilted platform
+        player.vx += Math.sin(plat.angle) * 240 * dt;
+      }
+
+      // Spring-damper restoring torque on platform
+      plat.angularVel += -plat.angle * 3.2 * dt;
+      plat.angularVel *= Math.pow(0.18, dt);
+      plat.angle = Math.max(-plat.maxAngle, Math.min(plat.maxAngle, plat.angle + plat.angularVel * dt));
+    });
 
     // Arena walls
     const pad = player.radius + 10;
@@ -509,6 +566,34 @@
       ctx.stroke();
     });
 
+    // Dynamic Balancing Platforms
+    platforms.forEach((plat) => {
+      const absAng = Math.abs(plat.angle);
+      const isBalanced = absAng < 0.08;
+      const isDanger = absAng > 0.28;
+      const strokeCol = isDanger ? "#ff6b2b" : isBalanced ? "#69f0ae" : "#ffd580";
+
+      ctx.save();
+      ctx.translate(plat.x, plat.y);
+      ctx.rotate(plat.angle);
+
+      // Platform body
+      ctx.fillStyle = player.groundedPlatform === plat ? "rgba(22, 48, 68, 0.96)" : "rgba(14, 31, 45, 0.9)";
+      ctx.strokeStyle = strokeCol;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.roundRect(-plat.width / 2, -6, plat.width, 12, 6);
+      ctx.fill();
+      ctx.stroke();
+
+      // Center pivot & balance indicator
+      ctx.fillStyle = strokeCol;
+      ctx.beginPath();
+      ctx.arc(0, 0, 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    });
+
     // Thermal cores
     cores.forEach((c) => {
       if (c.collected) return;
@@ -543,11 +628,12 @@
       ctx.restore();
     });
 
-    // Player Gyroscope Character
+    // Player Vent-Steam Gyroscope Character (3 Rotating Gimbal Rings)
     ctx.save();
     ctx.translate(player.x, player.y);
     ctx.rotate(player.tilt);
 
+    // Thruster flame
     if (player.boostActive) {
       const flame = ctx.createRadialGradient(0, 24, 2, 0, 34, 28);
       flame.addColorStop(0, "#fff2b2");
@@ -557,24 +643,63 @@
       ctx.beginPath(); ctx.arc(0, 30, 26, 0, Math.PI * 2); ctx.fill();
     }
 
-    ctx.strokeStyle = player.overheated ? "#ff5c38" : "#ffd580";
-    ctx.lineWidth = 5;
-    ctx.beginPath(); ctx.arc(0, 0, player.radius, 0, Math.PI * 2); ctx.stroke();
+    // Venting aura ring
+    if (player.ventActive) {
+      ctx.strokeStyle = "rgba(95, 242, 255, 0.55)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, player.radius + 7 + Math.sin(timeSec * 18) * 2, 0, Math.PI * 2);
+      ctx.stroke();
+    }
 
+    // 1. Outer Brass Gimbal Ring (rotating with cardinal ticks)
     ctx.save();
-    ctx.rotate(player.spinAngle);
-    ctx.strokeStyle = "#5ff2ff";
-    ctx.lineWidth = 2.5;
-    ctx.beginPath(); ctx.ellipse(0, 0, player.radius - 3, player.radius * 0.42, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.rotate(player.gimbalOuter);
+    ctx.strokeStyle = player.overheated ? "#ff5c38" : "#ffd580";
+    ctx.lineWidth = 4.5;
+    ctx.beginPath(); ctx.arc(0, 0, player.radius, 0, Math.PI * 2); ctx.stroke();
+    for (let i = 0; i < 4; i++) {
+      const a = (Math.PI / 2) * i;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * (player.radius - 4), Math.sin(a) * (player.radius - 4));
+      ctx.lineTo(Math.cos(a) * (player.radius + 3), Math.sin(a) * (player.radius + 3));
+      ctx.stroke();
+    }
     ctx.restore();
 
+    // 2. Middle Cyan-Steel Gimbal Ring
+    ctx.save();
+    ctx.rotate(player.gimbalMid);
+    ctx.strokeStyle = "#5ff2ff";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.ellipse(0, 0, player.radius - 3, player.radius * 0.48, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+
+    // 3. Inner High-Speed Rotor Ring
+    ctx.save();
+    ctx.rotate(player.gimbalInner);
+    ctx.strokeStyle = player.ventActive ? "#69f0ae" : "#ffb84d";
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.ellipse(0, 0, player.radius * 0.65, player.radius * 0.28, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+
+    // Core Pod
     ctx.fillStyle = "#0a1926";
     ctx.strokeStyle = "#ffd580";
     ctx.lineWidth = 2.5;
-    ctx.beginPath(); ctx.arc(0, 0, 10, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, 0, 9.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
 
-    ctx.fillStyle = player.overheated ? "#ff5c38" : "#5ff2ff";
+    ctx.fillStyle = player.overheated ? "#ff5c38" : player.ventActive ? "#69f0ae" : "#5ff2ff";
     ctx.beginPath(); ctx.arc(0, 0, 4.5, 0, Math.PI * 2); ctx.fill();
+
+    // On-player Pressure Arc Gauge
+    const pRatio = Math.max(0, Math.min(1, player.pressure / 100));
+    ctx.strokeStyle = player.overheated ? "#ff5c38" : "rgba(255, 213, 128, 0.75)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, 0, player.radius + 5, -Math.PI * 0.85, -Math.PI * 0.85 + Math.PI * 0.7 * pRatio);
+    ctx.stroke();
+
     ctx.restore();
 
     // Aim indicator
