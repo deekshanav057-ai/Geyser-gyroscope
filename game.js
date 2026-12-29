@@ -77,6 +77,7 @@
   let rafId = null;
   let lastTime = 0;
   let elapsed = 0;
+  let missionCountdown = 90;
   let score = 0;
   let combo = 1;
   let parTime = 45;
@@ -160,6 +161,7 @@
     currentLevel = level;
     collectedCores = 0;
     elapsed = 0;
+    missionCountdown = 75 + level.id * 10;
     score = 0;
     combo = 1;
     parTime = 42 + level.id * 6;
@@ -267,7 +269,10 @@
       hudPlats.textContent = `${stabCount} / ${platforms.length}`;
     }
     if (hudScore) hudScore.textContent = combo > 1 ? `${score} (x${combo})` : String(score);
-    if (hudTimer) hudTimer.textContent = `${formatTime(elapsed)} / ${formatTime(parTime)}`;
+    if (hudTimer) {
+      hudTimer.textContent = `${formatTime(missionCountdown)} LEFT`;
+      hudTimer.style.color = missionCountdown <= 20 ? "#ff5c38" : "#5ff2ff";
+    }
     if (hudTemp) {
       hudTemp.textContent = tempPhase;
       hudTemp.style.color = tempPhase === "SURGE" ? "#ff6b2b" : tempPhase === "COOL" ? "#5ff2ff" : "#ffd580";
@@ -336,8 +341,9 @@
     const stars = elapsed <= parTime * 0.65 ? 3 : elapsed <= parTime ? 2 : 1;
     const speedBonus = elapsed <= parTime ? 400 : 0;
     const survivalBonus = hull >= 70 ? 250 : 0;
+    const missionBonus = missionCountdown > 0 ? 500 : 0;
     const timeBonus = Math.max(0, Math.round(600 - elapsed * 10));
-    const finalScore = score + speedBonus + survivalBonus + timeBonus + stars * 200;
+    const finalScore = score + speedBonus + survivalBonus + missionBonus + timeBonus + stars * 200;
     score = finalScore;
     updateHud();
 
@@ -484,6 +490,17 @@
   // ==================== UPDATE LOOP ====================
   function update(dt, timeSec) {
     elapsed += dt;
+    missionCountdown = Math.max(0, missionCountdown - dt);
+    if (missionCountdown <= 0 && !cleared) {
+      // Emergency timeout: reset to checkpoint with partial hull penalty
+      missionCountdown = 30;
+      hull = Math.max(25, hull - 25);
+      player.x = respawnPos.x;
+      player.y = respawnPos.y;
+      player.vx = 0;
+      player.vy = 0;
+      playTone(120, 0.4, "sawtooth", 0.08, 60);
+    }
     ventCooldownSfx = Math.max(0, ventCooldownSfx - dt);
     player.hitFlash = Math.max(0, player.hitFlash - dt);
 
