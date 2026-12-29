@@ -134,6 +134,8 @@
   let lightningBolt = null;
   let quakeTimer = 7.0;
   let quakeTime = 0;
+  let syncEruptionTimer = 11.0;
+  let syncEruptionTime = 0;
   let rocks = [];
   let valves = [];
   let switches = [];
@@ -195,6 +197,8 @@
     waveTimer = 2.2;
     quakeTimer = 6.5;
     quakeTime = 0;
+    syncEruptionTimer = 10.0;
+    syncEruptionTime = 0;
     rocks = [];
 
     // Mechanical Puzzle Systems: Pressure Valves, Switches, Rotating Lock, Steam Bridge
@@ -590,11 +594,23 @@
       hull = Math.max(0, hull - 8 * dt);
     }
 
+    // Synchronized Geyser Eruptions & Pressure Overloads
+    syncEruptionTimer -= dt;
+    if (syncEruptionTimer <= 0) {
+      syncEruptionTime = 2.4;
+      syncEruptionTimer = 11.0;
+      playTone(110, 0.35, "sawtooth", 0.06, 220);
+    }
+    if (syncEruptionTime > 0) {
+      syncEruptionTime = Math.max(0, syncEruptionTime - dt);
+    }
+    const syncMult = syncEruptionTime > 0 ? 1.35 : 1.0;
+
     // Geysers
     geysers.forEach((g) => {
       const pulse = 0.72 + 0.28 * Math.sin(timeSec * 2.4 + g.phase);
       if (Math.abs(player.x - g.x) < g.width * 0.55 && player.y > H * 0.12) {
-        player.vy -= g.strength * surgeMult * pulse * Math.max(0.25, player.y / H) * dt;
+        player.vy -= g.strength * surgeMult * syncMult * pulse * Math.max(0.25, player.y / H) * dt;
       }
       if (Math.random() < 0.45) {
         spawnParticle(
@@ -749,6 +765,13 @@
             plat.collapsed = true;
             plat.regenTimer = 2.5;
             playTone(140, 0.2, "sawtooth", 0.06, 70);
+            // Cascading platform failure: destabilize nearby unstabilized platforms
+            platforms.forEach((other) => {
+              if (other !== plat && !other.stabilized && !other.collapsed) {
+                other.angularVel += (other.x >= plat.x ? 1 : -1) * 0.65;
+                other.collapseTimer = Math.min(2.0, other.collapseTimer + 0.5);
+              }
+            });
           }
         }
       } else if (!plat.stabilized) {
@@ -777,10 +800,10 @@
       }
     });
 
-    // Steam vent obstacle collision detection
+    // Steam vent obstacle collision detection (interconnected with sync eruptions)
     hazards.forEach((h) => {
       const cycle = ((timeSec + h.phase) % h.period) / h.period; // 0..1
-      const erupting = cycle > 0.62;
+      const erupting = cycle > 0.62 || syncEruptionTime > 0;
 
       // Solid collision with nozzle body
       const distNozzle = Math.hypot(player.x - h.x, player.y - h.y);
@@ -1262,8 +1285,8 @@
     // Steam Vent Obstacles
     hazards.forEach((h) => {
       const cycle = ((timeSec + h.phase) % h.period) / h.period;
-      const warning = cycle > 0.42 && cycle <= 0.62;
-      const erupting = cycle > 0.62;
+      const warning = cycle > 0.42 && cycle <= 0.62 && syncEruptionTime <= 0;
+      const erupting = cycle > 0.62 || syncEruptionTime > 0;
 
       if (erupting) {
         const jGrad = ctx.createLinearGradient(h.x, h.y, h.x, h.y - h.jetLen);
