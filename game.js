@@ -17,6 +17,7 @@
   const hudPlats = document.getElementById("hud-plats");
   const hudScore = document.getElementById("hud-score");
   const hudTimer = document.getElementById("hud-timer");
+  const hudTemp = document.getElementById("hud-temp");
   const hudTilt = document.getElementById("hud-tilt");
   const hudPressureFill = document.getElementById("hud-pressure-fill");
   const btnGyro = document.getElementById("btn-gyro");
@@ -75,6 +76,9 @@
   let lastTime = 0;
   let elapsed = 0;
   let score = 0;
+  let combo = 1;
+  let parTime = 45;
+  let tempPhase = "WARM";
   let currentLevel = null;
 
   // Input state (Dual Gyroscope: Primary = A/D/Space, Secondary = J/L/I)
@@ -140,6 +144,9 @@
     collectedCores = 0;
     elapsed = 0;
     score = 0;
+    combo = 1;
+    parTime = 42 + level.id * 6;
+    tempPhase = "WARM";
     paused = false;
     cleared = false;
     particles = [];
@@ -218,8 +225,12 @@
       const stabCount = platforms.filter((p) => p.stabilized).length;
       hudPlats.textContent = `${stabCount} / ${platforms.length}`;
     }
-    if (hudScore) hudScore.textContent = String(score);
-    if (hudTimer) hudTimer.textContent = formatTime(elapsed);
+    if (hudScore) hudScore.textContent = combo > 1 ? `${score} (x${combo})` : String(score);
+    if (hudTimer) hudTimer.textContent = `${formatTime(elapsed)} / ${formatTime(parTime)}`;
+    if (hudTemp) {
+      hudTemp.textContent = tempPhase;
+      hudTemp.style.color = tempPhase === "SURGE" ? "#ff6b2b" : tempPhase === "COOL" ? "#5ff2ff" : "#ffd580";
+    }
     if (hudTilt) hudTilt.textContent = `${Math.round((player.tilt * 180) / Math.PI)}°`;
     if (hudPressureFill) {
       hudPressureFill.style.width = `${Math.max(0, Math.min(100, player.pressure))}%`;
@@ -273,9 +284,10 @@
     setTimeout(() => playTone(659.25, 0.18, "triangle", 0.09), 110);
     setTimeout(() => playTone(783.99, 0.32, "triangle", 0.1), 220);
 
-    const stars = elapsed <= 24 ? 3 : elapsed <= 42 ? 2 : 1;
+    const stars = elapsed <= parTime * 0.65 ? 3 : elapsed <= parTime ? 2 : 1;
+    const speedBonus = elapsed <= parTime ? 400 : 0;
     const timeBonus = Math.max(0, Math.round(600 - elapsed * 10));
-    const finalScore = score + timeBonus + stars * 200;
+    const finalScore = score + speedBonus + timeBonus + stars * 200;
     score = finalScore;
     updateHud();
 
@@ -423,6 +435,11 @@
     ventCooldownSfx = Math.max(0, ventCooldownSfx - dt);
     player.hitFlash = Math.max(0, player.hitFlash - dt);
 
+    // Basin Temperature Cycle (COOL -> WARM -> SURGE)
+    const tCycle = (elapsed % 18) / 18;
+    tempPhase = tCycle < 0.33 ? "COOL" : tCycle < 0.67 ? "WARM" : "SURGE";
+    const surgeMult = tempPhase === "SURGE" ? 1.25 : tempPhase === "COOL" ? 0.9 : 1.0;
+
     let steer = 0;
     if (keys.left) steer -= 1;
     if (keys.right) steer += 1;
@@ -508,7 +525,7 @@
     geysers.forEach((g) => {
       const pulse = 0.72 + 0.28 * Math.sin(timeSec * 2.4 + g.phase);
       if (Math.abs(player.x - g.x) < g.width * 0.55 && player.y > H * 0.12) {
-        player.vy -= g.strength * pulse * Math.max(0.25, player.y / H) * dt;
+        player.vy -= g.strength * surgeMult * pulse * Math.max(0.25, player.y / H) * dt;
       }
       if (Math.random() < 0.45) {
         spawnParticle(
@@ -642,7 +659,8 @@
             plat.stabilized = true;
             plat.angle = 0;
             plat.angularVel = 0;
-            score += playerOnPlat && droneOnPlat ? 400 : 250;
+            score += (playerOnPlat && droneOnPlat ? 400 : 250) * combo;
+            combo = Math.min(3, combo + 1);
             playTone(540, 0.2, "triangle", 0.09, 810);
             checkBeaconUnlock();
           }
@@ -702,6 +720,7 @@
           player.vx += (player.x >= h.x ? 1 : -1) * 190;
           player.pressure = Math.min(100, player.pressure + 26);
           score = Math.max(0, score - 50);
+          combo = 1;
           playTone(150, 0.22, "sawtooth", 0.07, 80);
         }
       }
@@ -722,7 +741,8 @@
       if (Math.hypot(player.x - c.x, player.y - cy) < player.radius + 18) {
         c.collected = true;
         collectedCores += 1;
-        score += 200;
+        score += 200 * combo;
+        combo = Math.min(3, combo + 1);
         playTone(620 + collectedCores * 90, 0.16, "triangle", 0.08, 880 + collectedCores * 90);
         for (let i = 0; i < 16; i++) {
           const ang = (Math.PI * 2 * i) / 16;
