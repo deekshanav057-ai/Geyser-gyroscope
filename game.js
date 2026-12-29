@@ -76,8 +76,8 @@
   let score = 0;
   let currentLevel = null;
 
-  // Input state
-  const keys = { left: false, right: false, up: false, vent: false };
+  // Input state (Dual Gyroscope: Primary = A/D/Space, Secondary = J/L/I)
+  const keys = { left: false, right: false, up: false, vent: false, left2: false, right2: false, up2: false };
   const pointer = { active: false, down: false, x: W / 2, y: H / 2 };
   const gyro = { enabled: false, gamma: 0, beta: 0 };
 
@@ -101,10 +101,26 @@
     hitFlash: 0
   };
 
+  // Secondary Gyroscope Character (Independent rotation & calibration)
+  const drone = {
+    x: W * 0.65,
+    y: H * 0.58,
+    vx: 0,
+    vy: 0,
+    radius: 21,
+    tilt: 0,
+    angularVel: 0,
+    gimbalOuter: 0,
+    gimbalMid: 0,
+    boostActive: false,
+    groundedPlatform: null
+  };
+
   // Environment entities
   let geysers = [];
   let platforms = [];
-  let hazards = []; // Steam vent obstacles
+  let dividers = []; // Split-pathway rock/basalt structures
+  let hazards = [];  // Steam vent obstacles
   let cores = [];
   let particles = [];
   let collectedCores = 0;
@@ -127,7 +143,7 @@
     beacon.active = false;
     hideOverlays();
 
-    player.x = W / 2;
+    player.x = W * 0.35;
     player.y = H * 0.58;
     player.vx = 0;
     player.vy = 0;
@@ -137,6 +153,14 @@
     player.overheated = false;
     player.groundedPlatform = null;
     player.hitFlash = 0;
+
+    drone.x = W * 0.65;
+    drone.y = H * 0.58;
+    drone.vx = 0;
+    drone.vy = 0;
+    drone.tilt = 0;
+    drone.angularVel = 0;
+    drone.groundedPlatform = null;
 
     const strengthBoost = 1 + (level.id - 1) * 0.08;
     const isHard = level.id >= 5;
@@ -148,11 +172,18 @@
       { x: W * (isMid ? 0.84 : 0.82), width: isHard ? 68 : 80, strength: 420 * strengthBoost, phase: 2.8 }
     ];
 
-    // Dynamic balancing platforms (stabilize all to unlock beacon)
+    // Split-pathway basalt divider in center-lower basin
+    dividers = [
+      { x: W * 0.5 - 22, y: H * 0.38, w: 44, h: H * 0.25 }
+    ];
+
+    // Multiple platforms: balancing + moving structures across split pathways
     platforms = [
-      { x: W * 0.5, y: H * 0.72, width: isHard ? 140 : 170, angle: 0.14, angularVel: 0, maxAngle: 0.42, stabProgress: 0, stabilized: false },
-      { x: W * 0.25, y: H * 0.48, width: isHard ? 115 : 135, angle: -0.16, angularVel: 0, maxAngle: 0.42, stabProgress: 0, stabilized: false },
-      { x: W * 0.75, y: H * 0.48, width: isHard ? 115 : 135, angle: 0.16, angularVel: 0, maxAngle: 0.42, stabProgress: 0, stabilized: false }
+      { baseX: W * 0.5, baseY: H * 0.78, x: W * 0.5, y: H * 0.78, width: isHard ? 135 : 165, angle: 0.12, angularVel: 0, maxAngle: 0.42, stabProgress: 0, stabilized: false, moveX: 0, moveY: 0, speed: 0, phase: 0, dx: 0, dy: 0 },
+      { baseX: W * 0.24, baseY: H * 0.58, x: W * 0.24, y: H * 0.58, width: isHard ? 110 : 130, angle: -0.15, angularVel: 0, maxAngle: 0.42, stabProgress: 0, stabilized: false, moveX: 28, moveY: 0, speed: 1.1, phase: 0, dx: 0, dy: 0 },
+      { baseX: W * 0.76, baseY: H * 0.58, x: W * 0.76, y: H * 0.58, width: isHard ? 110 : 130, angle: 0.15, angularVel: 0, maxAngle: 0.42, stabProgress: 0, stabilized: false, moveX: 28, moveY: 0, speed: 1.1, phase: Math.PI, dx: 0, dy: 0 },
+      { baseX: W * 0.22, baseY: H * 0.34, x: W * 0.22, y: H * 0.34, width: isHard ? 105 : 125, angle: -0.12, angularVel: 0, maxAngle: 0.42, stabProgress: 0, stabilized: false, moveX: 0, moveY: 20, speed: 1.3, phase: 0.7, dx: 0, dy: 0 },
+      { baseX: W * 0.78, baseY: H * 0.34, x: W * 0.78, y: H * 0.34, width: isHard ? 105 : 125, angle: 0.12, angularVel: 0, maxAngle: 0.42, stabProgress: 0, stabilized: false, moveX: 0, moveY: 20, speed: 1.3, phase: 2.2, dx: 0, dy: 0 }
     ];
 
     // Steam vent obstacles (periodic horizontal/vertical steam bursts)
@@ -270,6 +301,9 @@
       e.preventDefault();
     }
     if (code === "KeyE" || code === "ShiftLeft" || code === "ShiftRight") keys.vent = true;
+    if (code === "KeyJ") keys.left2 = true;
+    if (code === "KeyL") keys.right2 = true;
+    if (code === "KeyI") keys.up2 = true;
   }
 
   function onKeyUp(e) {
@@ -278,6 +312,9 @@
     if (code === "ArrowRight" || code === "KeyD") keys.right = false;
     if (code === "Space" || code === "ArrowUp" || code === "KeyW") keys.up = false;
     if (code === "KeyE" || code === "ShiftLeft" || code === "ShiftRight") keys.vent = false;
+    if (code === "KeyJ") keys.left2 = false;
+    if (code === "KeyL") keys.right2 = false;
+    if (code === "KeyI") keys.up2 = false;
   }
 
   function updatePointerCoords(clientX, clientY) {
@@ -470,15 +507,79 @@
     player.gimbalMid -= (2.4 + speedFactor * 0.85) * dt;
     player.gimbalInner += (4.8 + speedFactor * 1.4) * dt;
 
-    // Platform balancing puzzle & collision detection
+    // Secondary Gyroscope (drone) independent rotation & movement
+    let steer2 = 0;
+    if (keys.left2) steer2 -= 1;
+    if (keys.right2) steer2 += 1;
+    const targetTilt2 = steer2 * 0.58;
+    drone.angularVel += (targetTilt2 - drone.tilt) * 16 * dt;
+    drone.angularVel *= Math.pow(0.06, dt);
+    drone.tilt += drone.angularVel * dt;
+
+    drone.vx += steer2 * 600 * dt;
+    drone.vy += 310 * dt;
+    drone.boostActive = keys.up2;
+    if (drone.boostActive) {
+      drone.vy -= 640 * dt;
+      drone.vx += Math.sin(drone.tilt) * 240 * dt;
+    }
+    geysers.forEach((g) => {
+      const pulse = 0.72 + 0.28 * Math.sin(timeSec * 2.4 + g.phase);
+      if (Math.abs(drone.x - g.x) < g.width * 0.55 && drone.y > H * 0.12) {
+        drone.vy -= g.strength * pulse * Math.max(0.25, drone.y / H) * dt;
+      }
+    });
+    drone.vx *= Math.pow(0.24, dt);
+    drone.vy *= Math.pow(0.55, dt);
+    drone.x += drone.vx * dt;
+    drone.y += drone.vy * dt;
+    drone.gimbalOuter -= (1.5 + Math.abs(drone.vx) * 0.01) * dt;
+    drone.gimbalMid += (3.0 + (drone.boostActive ? 4 : 0)) * dt;
+
+    const pad2 = drone.radius + 10;
+    if (drone.x < pad2) { drone.x = pad2; drone.vx = Math.abs(drone.vx) * 0.35; }
+    else if (drone.x > W - pad2) { drone.x = W - pad2; drone.vx = -Math.abs(drone.vx) * 0.35; }
+    if (drone.y < pad2) { drone.y = pad2; drone.vy = Math.abs(drone.vy) * 0.3; }
+    else if (drone.y > H - pad2 - 18) { drone.y = H - pad2 - 18; drone.vy = -Math.abs(drone.vy) * 0.25; }
+
+    // Platform balancing puzzle, moving structures & collision detection
     player.groundedPlatform = null;
     platforms.forEach((plat) => {
+      // Update moving platform position
+      const prevX = plat.x;
+      const prevY = plat.y;
+      if (plat.speed > 0) {
+        plat.x = plat.baseX + Math.sin(timeSec * plat.speed + plat.phase) * plat.moveX;
+        plat.y = plat.baseY + Math.cos(timeSec * plat.speed + plat.phase) * plat.moveY;
+      }
+      plat.dx = plat.x - prevX;
+      plat.dy = plat.y - prevY;
+
       const halfW = plat.width / 2;
       const dx = player.x - plat.x;
       const onX = Math.abs(dx) <= halfW + player.radius * 0.45;
       const surfaceY = plat.y + Math.tan(plat.angle) * dx;
 
-      if (onX && player.vy >= 0 && player.y + player.radius >= surfaceY - 6 && player.y + player.radius <= surfaceY + 18) {
+      // Secondary gyroscope (drone) platform contact
+      const dx2 = drone.x - plat.x;
+      const onX2 = Math.abs(dx2) <= halfW + drone.radius * 0.45;
+      const surfaceY2 = plat.y + Math.tan(plat.angle) * dx2;
+      const droneOnPlat = onX2 && drone.vy >= 0 && drone.y + drone.radius >= surfaceY2 - 6 && drone.y + drone.radius <= surfaceY2 + 18;
+      if (droneOnPlat) {
+        drone.x += plat.dx;
+        drone.y = surfaceY2 - drone.radius;
+        drone.vy = 0;
+        drone.groundedPlatform = plat;
+        if (!plat.stabilized) {
+          const offsetNorm2 = Math.max(-1, Math.min(1, dx2 / halfW));
+          plat.angularVel += offsetNorm2 * 1.55 * dt;
+          drone.vx += Math.sin(plat.angle) * 240 * dt;
+        }
+      }
+
+      const playerOnPlat = onX && player.vy >= 0 && player.y + player.radius >= surfaceY - 6 && player.y + player.radius <= surfaceY + 18;
+      if (playerOnPlat) {
+        player.x += plat.dx;
         player.y = surfaceY - player.radius;
         player.vy = 0;
         player.groundedPlatform = plat;
@@ -487,21 +588,23 @@
           const offsetNorm = Math.max(-1, Math.min(1, dx / halfW));
           plat.angularVel += offsetNorm * 1.85 * dt;
           player.vx += Math.sin(plat.angle) * 240 * dt;
+        }
+      }
 
-          // Hold platform level to stabilize it
-          if (Math.abs(plat.angle) < 0.08) {
-            plat.stabProgress = Math.min(1, plat.stabProgress + dt / 1.1);
-            if (plat.stabProgress >= 1) {
-              plat.stabilized = true;
-              plat.angle = 0;
-              plat.angularVel = 0;
-              score += 250;
-              playTone(540, 0.2, "triangle", 0.09, 810);
-              checkBeaconUnlock();
-            }
-          } else {
-            plat.stabProgress = Math.max(0, plat.stabProgress - dt * 0.4);
+      if ((playerOnPlat || droneOnPlat) && !plat.stabilized) {
+        const bothBoosting = playerOnPlat && droneOnPlat ? 1.5 : 1.0;
+        if (Math.abs(plat.angle) < 0.08) {
+          plat.stabProgress = Math.min(1, plat.stabProgress + (dt / 1.1) * bothBoosting);
+          if (plat.stabProgress >= 1) {
+            plat.stabilized = true;
+            plat.angle = 0;
+            plat.angularVel = 0;
+            score += playerOnPlat && droneOnPlat ? 400 : 250;
+            playTone(540, 0.2, "triangle", 0.09, 810);
+            checkBeaconUnlock();
           }
+        } else {
+          plat.stabProgress = Math.max(0, plat.stabProgress - dt * 0.4);
         }
       } else if (!plat.stabilized) {
         plat.stabProgress = Math.max(0, plat.stabProgress - dt * 0.25);
@@ -511,6 +614,21 @@
         plat.angularVel += -plat.angle * 3.2 * dt;
         plat.angularVel *= Math.pow(0.18, dt);
         plat.angle = Math.max(-plat.maxAngle, Math.min(plat.maxAngle, plat.angle + plat.angularVel * dt));
+      }
+    });
+
+    // Split-pathway basalt divider collision
+    dividers.forEach((d) => {
+      const closestX = Math.max(d.x, Math.min(player.x, d.x + d.w));
+      const closestY = Math.max(d.y, Math.min(player.y, d.y + d.h));
+      const dist = Math.hypot(player.x - closestX, player.y - closestY);
+      if (dist < player.radius && dist > 0.001) {
+        const nx = (player.x - closestX) / dist;
+        const ny = (player.y - closestY) / dist;
+        player.x = closestX + nx * player.radius;
+        player.y = closestY + ny * player.radius;
+        if (nx !== 0) player.vx = nx * Math.max(80, Math.abs(player.vx) * 0.5);
+        if (ny !== 0) player.vy = ny * Math.max(80, Math.abs(player.vy) * 0.5);
       }
     });
 
@@ -605,7 +723,7 @@
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, W, H);
 
-    // Arena grid
+    // Arena grid & geothermal magma floor glow
     ctx.strokeStyle = "rgba(95, 242, 255, 0.04)";
     ctx.lineWidth = 1;
     for (let x = 0; x < W; x += 60) {
@@ -614,6 +732,47 @@
     for (let y = 0; y < H; y += 60) {
       ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
     }
+
+    // Background rotating brass turbine gears
+    [
+      { x: W * 0.22, y: H * 0.82, r: 64, speed: 0.35 },
+      { x: W * 0.78, y: H * 0.82, r: 64, speed: -0.35 }
+    ].forEach((gear) => {
+      ctx.save();
+      ctx.translate(gear.x, gear.y);
+      ctx.rotate(timeSec * gear.speed);
+      ctx.strokeStyle = "rgba(255, 213, 128, 0.09)";
+      ctx.lineWidth = 6;
+      ctx.beginPath(); ctx.arc(0, 0, gear.r, 0, Math.PI * 2); ctx.stroke();
+      for (let i = 0; i < 8; i++) {
+        const a = (Math.PI / 4) * i;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a) * (gear.r - 12), Math.sin(a) * (gear.r - 12));
+        ctx.lineTo(Math.cos(a) * (gear.r + 10), Math.sin(a) * (gear.r + 10));
+        ctx.stroke();
+      }
+      ctx.restore();
+    });
+
+    // Split-pathway basalt divider
+    dividers.forEach((d) => {
+      ctx.fillStyle = "#16202a";
+      ctx.strokeStyle = "#ff7b2e";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(d.x, d.y, d.w, d.h, 10);
+      ctx.fill();
+      ctx.stroke();
+
+      // Glowing magma vein inside divider
+      ctx.strokeStyle = "rgba(255, 118, 43, 0.55)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(d.x + d.w / 2, d.y + 12);
+      ctx.lineTo(d.x + d.w / 2 - 6, d.y + d.h * 0.5);
+      ctx.lineTo(d.x + d.w / 2 + 5, d.y + d.h - 12);
+      ctx.stroke();
+    });
 
     // Stabilization Beacon
     ctx.save();
@@ -837,6 +996,35 @@
       ctx.beginPath(); ctx.moveTo(player.x, player.y); ctx.lineTo(pointer.x, pointer.y); ctx.stroke();
       ctx.restore();
     }
+
+    // Secondary Gyroscope (Cyan-Emerald Companion)
+    ctx.save();
+    ctx.translate(drone.x, drone.y);
+    ctx.rotate(drone.tilt);
+    if (drone.boostActive) {
+      const f2 = ctx.createRadialGradient(0, 18, 2, 0, 26, 20);
+      f2.addColorStop(0, "#b8ffea");
+      f2.addColorStop(1, "rgba(95, 242, 255, 0)");
+      ctx.fillStyle = f2;
+      ctx.beginPath(); ctx.arc(0, 22, 18, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.save();
+    ctx.rotate(drone.gimbalOuter);
+    ctx.strokeStyle = "#5ff2ff";
+    ctx.lineWidth = 3.5;
+    ctx.beginPath(); ctx.arc(0, 0, drone.radius, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+    ctx.save();
+    ctx.rotate(drone.gimbalMid);
+    ctx.strokeStyle = "#69f0ae";
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.ellipse(0, 0, drone.radius - 3, drone.radius * 0.46, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+    ctx.fillStyle = "#0a1926";
+    ctx.strokeStyle = "#69f0ae";
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(0, 0, 7, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.restore();
   }
 
   function loop(now) {
