@@ -137,6 +137,9 @@
   let switches = [];
   let bridge = { x: W * 0.5, y: H * 0.42, width: 150, active: false, extend: 0 };
   let lock = { x: W * 0.5, y: H * 0.19, radius: 18, angle: 0, unlocked: false };
+  let checkpoints = [];
+  let respawnPos = { x: W * 0.35, y: H * 0.58 };
+  let hull = 100;
   let cores = [];
   let particles = [];
   let collectedCores = 0;
@@ -202,6 +205,12 @@
     ];
     bridge = { x: W * 0.5, y: H * 0.42, width: 150, active: false, extend: 0 };
     lock = { x: W * 0.5, y: H * 0.19, radius: 18, angle: 0, unlocked: false };
+    checkpoints = [
+      { x: W * 0.24, y: H * 0.52, active: false },
+      { x: W * 0.76, y: H * 0.52, active: false }
+    ];
+    respawnPos = { x: W * 0.35, y: H * 0.58 };
+    hull = 100;
 
     // 5 staggered geysers across the basin
     geysers = [
@@ -310,8 +319,9 @@
 
     const stars = elapsed <= parTime * 0.65 ? 3 : elapsed <= parTime ? 2 : 1;
     const speedBonus = elapsed <= parTime ? 400 : 0;
+    const survivalBonus = hull >= 70 ? 250 : 0;
     const timeBonus = Math.max(0, Math.round(600 - elapsed * 10));
-    const finalScore = score + speedBonus + timeBonus + stars * 200;
+    const finalScore = score + speedBonus + survivalBonus + timeBonus + stars * 200;
     score = finalScore;
     updateHud();
 
@@ -905,6 +915,28 @@
     ctx.beginPath(); ctx.arc(0, 0, lock.radius, 0, Math.PI * 1.5); ctx.stroke();
     ctx.restore();
 
+    // Advanced Checkpoints & Industrial Machinery Pistons
+    checkpoints.forEach((cp) => {
+      ctx.save();
+      ctx.translate(cp.x, cp.y);
+      ctx.strokeStyle = cp.active ? "#69f0ae" : "rgba(95, 242, 255, 0.35)";
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(0, 0, 14, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = cp.active ? "#69f0ae" : "rgba(95, 242, 255, 0.2)";
+      ctx.beginPath(); ctx.arc(0, 0, 5, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    });
+
+    // Industrial Piston Machinery on upper flanks
+    [W * 0.06, W * 0.94].forEach((mx, idx) => {
+      const pistonY = H * 0.22 + Math.sin(timeSec * 2.2 + idx * Math.PI) * 18;
+      ctx.fillStyle = "#1b2834";
+      ctx.strokeStyle = "#ffd580";
+      ctx.lineWidth = 2;
+      ctx.fillRect(mx - 10, 0, 20, pistonY);
+      ctx.strokeRect(mx - 10, 0, 20, pistonY);
+    });
+
     // Falling Rocks
     rocks.forEach((rk) => {
       ctx.save();
@@ -972,6 +1004,29 @@
           g.vy = 0;
         }
       });
+    }
+
+    // Advanced Checkpoints & Survival Hull
+    checkpoints.forEach((cp) => {
+      if (!cp.active && Math.hypot(player.x - cp.x, player.y - cp.y) < player.radius + 20) {
+        cp.active = true;
+        respawnPos = { x: cp.x, y: cp.y - 12 };
+        score += 100;
+        playTone(680, 0.14, "sine", 0.07, 920);
+      }
+    });
+
+    if (player.hitFlash > 0) {
+      hull = Math.max(0, hull - 18 * dt);
+      if (hull <= 0) {
+        hull = 100;
+        player.x = respawnPos.x;
+        player.y = respawnPos.y;
+        player.vx = 0;
+        player.vy = 0;
+        player.pressure = 18;
+        player.overheated = false;
+      }
     }
 
     // Particles
@@ -1355,6 +1410,28 @@
     ctx.beginPath(); ctx.arc(0, 0, lock.radius, 0, Math.PI * 1.5); ctx.stroke();
     ctx.restore();
 
+    // Advanced Checkpoints & Industrial Machinery Pistons
+    checkpoints.forEach((cp) => {
+      ctx.save();
+      ctx.translate(cp.x, cp.y);
+      ctx.strokeStyle = cp.active ? "#69f0ae" : "rgba(95, 242, 255, 0.35)";
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(0, 0, 14, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = cp.active ? "#69f0ae" : "rgba(95, 242, 255, 0.2)";
+      ctx.beginPath(); ctx.arc(0, 0, 5, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    });
+
+    // Industrial Piston Machinery on upper flanks
+    [W * 0.06, W * 0.94].forEach((mx, idx) => {
+      const pistonY = H * 0.22 + Math.sin(timeSec * 2.2 + idx * Math.PI) * 18;
+      ctx.fillStyle = "#1b2834";
+      ctx.strokeStyle = "#ffd580";
+      ctx.lineWidth = 2;
+      ctx.fillRect(mx - 10, 0, 20, pistonY);
+      ctx.strokeRect(mx - 10, 0, 20, pistonY);
+    });
+
     // Falling Rocks
     rocks.forEach((rk) => {
       ctx.save();
@@ -1422,6 +1499,29 @@
           g.vy = 0;
         }
       });
+    }
+
+    // Advanced Checkpoints & Survival Hull
+    checkpoints.forEach((cp) => {
+      if (!cp.active && Math.hypot(player.x - cp.x, player.y - cp.y) < player.radius + 20) {
+        cp.active = true;
+        respawnPos = { x: cp.x, y: cp.y - 12 };
+        score += 100;
+        playTone(680, 0.14, "sine", 0.07, 920);
+      }
+    });
+
+    if (player.hitFlash > 0) {
+      hull = Math.max(0, hull - 18 * dt);
+      if (hull <= 0) {
+        hull = 100;
+        player.x = respawnPos.x;
+        player.y = respawnPos.y;
+        player.vx = 0;
+        player.vy = 0;
+        player.pressure = 18;
+        player.overheated = false;
+      }
     }
 
     // Particles
