@@ -14,6 +14,7 @@
   // HUD & Overlay references
   const hudLevel = document.getElementById("hud-level");
   const hudCores = document.getElementById("hud-cores");
+  const hudPlats = document.getElementById("hud-plats");
   const hudScore = document.getElementById("hud-score");
   const hudTimer = document.getElementById("hud-timer");
   const hudTilt = document.getElementById("hud-tilt");
@@ -205,6 +206,10 @@
 
   function updateHud() {
     if (hudCores) hudCores.textContent = `${collectedCores} / ${cores.length}`;
+    if (hudPlats) {
+      const stabCount = platforms.filter((p) => p.stabilized).length;
+      hudPlats.textContent = `${stabCount} / ${platforms.length}`;
+    }
     if (hudScore) hudScore.textContent = String(score);
     if (hudTimer) hudTimer.textContent = formatTime(elapsed);
     if (hudTilt) hudTilt.textContent = `${Math.round((player.tilt * 180) / Math.PI)}°`;
@@ -348,6 +353,20 @@
     btnVent.addEventListener("pointerup", () => { keys.vent = false; });
     btnVent.addEventListener("pointerleave", () => { keys.vent = false; });
   }
+
+  document.querySelectorAll("[data-touch]").forEach((btn) => {
+    const action = btn.dataset.touch;
+    btn.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      if (action in keys) keys[action] = true;
+    });
+    const release = () => {
+      if (action in keys) keys[action] = false;
+    };
+    btn.addEventListener("pointerup", release);
+    btn.addEventListener("pointercancel", release);
+    btn.addEventListener("pointerleave", release);
+  });
 
   function onDeviceOrientation(e) {
     if (!gyro.enabled) return;

@@ -316,6 +316,25 @@ if (btnNextLevel) {
   });
 }
 
+const btnResetProgress = document.getElementById("btn-reset-progress");
+if (btnResetProgress) {
+  btnResetProgress.addEventListener("click", () => {
+    try {
+      localStorage.removeItem(STORAGE_KEY);
+    } catch {
+      // Ignore storage errors
+    }
+    LEVELS.forEach((lvl, idx) => {
+      lvl.unlocked = idx < 4;
+      lvl.stars = idx === 0 ? 3 : idx === 1 ? 2 : idx === 2 ? 1 : 0;
+      lvl.bestTime = idx === 0 ? "01:12" : idx === 1 ? "01:48" : idx === 2 ? "02:34" : "--:--";
+    });
+    selectedLevelId = 1;
+    updateSelectedPreview();
+    renderLevels();
+  });
+}
+
 loadProgress();
 
 window.addEventListener("keydown", (event) => {

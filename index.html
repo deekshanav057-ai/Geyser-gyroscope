@@ -144,6 +144,7 @@
           <div class="progress-summary">
             <span id="total-stars">6 / 18</span>
             <span class="star-icon" aria-hidden="true">&#9733;</span>
+            <button id="btn-reset-progress" class="btn-reset" type="button" title="Reset saved progress">RESET</button>
           </div>
         </div>
 
@@ -266,6 +267,10 @@
             <strong id="hud-cores">0 / 3</strong>
           </div>
           <div class="hud-pill">
+            <span class="hud-label">PLATS</span>
+            <strong id="hud-plats">0 / 5</strong>
+          </div>
+          <div class="hud-pill">
             <span class="hud-label">SCORE</span>
             <strong id="hud-score">0</strong>
           </div>
@@ -340,6 +345,14 @@
           Gyro 2: <kbd>J</kbd><kbd>L</kbd> + <kbd>I</kbd> &bull;
           <kbd>E</kbd> Vent &bull;
           <kbd>P</kbd> Pause
+        </div>
+
+        <!-- Mobile / Touch Controls -->
+        <div class="touch-controls" id="touch-controls" aria-label="Touch Controls">
+          <button class="touch-btn" data-touch="left" type="button">&larr; TILT</button>
+          <button class="touch-btn touch-boost" data-touch="up" type="button">&#9650; BOOST</button>
+          <button class="touch-btn" data-touch="right" type="button">TILT &rarr;</button>
+          <button class="touch-btn touch-vent" data-touch="vent" type="button">VENT</button>
         </div>
       </div>
     </section>

@@ -400,6 +400,9 @@ body {
 
 .progress-summary,
 .manual-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   padding: 8px 14px;
   border-radius: 10px;
   background: rgba(255, 213, 128, 0.1);
@@ -408,6 +411,23 @@ body {
   font-weight: 700;
   font-size: 0.85rem;
   letter-spacing: 0.08em;
+}
+
+.btn-reset {
+  margin-left: 6px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 107, 43, 0.45);
+  background: rgba(255, 107, 43, 0.14);
+  color: var(--ember);
+  font-family: var(--font-ui);
+  font-size: 0.7rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.btn-reset:hover {
+  background: rgba(255, 107, 43, 0.28);
 }
 
 /* ==================== LEVEL GRID ==================== */
@@ -885,6 +905,36 @@ kbd {
   justify-content: center;
   gap: 10px;
   flex-wrap: wrap;
+}
+
+/* ==================== TOUCH CONTROLS ==================== */
+.touch-controls {
+  display: none;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  padding: 10px;
+  background: rgba(5, 13, 21, 0.94);
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.touch-btn {
+  padding: 12px 8px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: rgba(12, 30, 44, 0.9);
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: 0.72rem;
+  font-weight: 700;
+  user-select: none;
+  touch-action: none;
+}
+
+.touch-boost { border-color: var(--border-gold); color: var(--gold); }
+.touch-vent { border-color: var(--cyan-dim); color: var(--cyan); }
+
+@media (hover: none) and (pointer: coarse), (max-width: 720px) {
+  .touch-controls { display: grid; }
 }
 
 /* ==================== ANIMATIONS ==================== */
