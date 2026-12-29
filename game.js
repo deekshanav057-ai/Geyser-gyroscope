@@ -263,7 +263,7 @@
       { baseX: W * 0.82, x: W * 0.82, y: H * 0.28, collected: false, bob: 3.1, amp: moveAmp }
     ];
 
-    if (hudLevel) hudLevel.textContent = `${level.code} — ${level.name}`;
+    if (hudLevel) hudLevel.textContent = `${level.code} â€” ${level.name}`;
     updateHud();
   }
 
@@ -290,7 +290,7 @@
       hudHull.textContent = `${Math.round(hull)}%`;
       hudHull.style.color = hull < 35 ? "#ff5c38" : "#69f0ae";
     }
-    if (hudTilt) hudTilt.textContent = `${Math.round((player.tilt * 180) / Math.PI)}°`;
+    if (hudTilt) hudTilt.textContent = `${Math.round((player.tilt * 180) / Math.PI)}Â°`;
     if (hudPressureFill) {
       hudPressureFill.style.width = `${Math.max(0, Math.min(100, player.pressure))}%`;
       hudPressureFill.style.filter = player.overheated ? "hue-rotate(-30deg) brightness(1.3)" : "none";
@@ -298,6 +298,7 @@
   }
 
   function spawnParticle(x, y, vx, vy, size, color, life) {
+    if (particles.length >= 220) particles.shift();
     particles.push({ x, y, vx, vy, size, color, life, maxLife: life });
   }
 
@@ -990,89 +991,6 @@
       if (rk.y > H + 30) rocks.splice(i, 1);
     }
 
-    // Mechanical Puzzle Systems: Steam-Powered Bridge, Valves, Switches, Rotating Lock
-    if (bridge.extend > 0.05) {
-      const bw = bridge.width * bridge.extend;
-      ctx.fillStyle = "rgba(25, 58, 72, 0.92)";
-      ctx.strokeStyle = "#5ff2ff";
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.roundRect(bridge.x - bw / 2, bridge.y - 5, bw, 10, 5);
-      ctx.fill();
-      ctx.stroke();
-    }
-
-    valves.forEach((v) => {
-      ctx.save();
-      ctx.translate(v.x, v.y);
-      ctx.rotate(v.spin);
-      ctx.strokeStyle = v.open ? "#69f0ae" : "#ffd580";
-      ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.arc(0, 0, v.radius, 0, Math.PI * 2); ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(-v.radius, 0); ctx.lineTo(v.radius, 0);
-      ctx.moveTo(0, -v.radius); ctx.lineTo(0, v.radius);
-      ctx.stroke();
-      ctx.restore();
-    });
-
-    switches.forEach((sw) => {
-      ctx.fillStyle = sw.active ? "#69f0ae" : "#ff9d3b";
-      ctx.strokeStyle = "#fff5db";
-      ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.arc(sw.x, sw.y, sw.radius, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    });
-
-    ctx.save();
-    ctx.translate(lock.x, lock.y);
-    ctx.rotate(lock.angle);
-    ctx.strokeStyle = lock.unlocked ? "#69f0ae" : "#ff6b2b";
-    ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.arc(0, 0, lock.radius, 0, Math.PI * 1.5); ctx.stroke();
-    ctx.restore();
-
-    // Advanced Checkpoints & Industrial Machinery Pistons
-    checkpoints.forEach((cp) => {
-      ctx.save();
-      ctx.translate(cp.x, cp.y);
-      ctx.strokeStyle = cp.active ? "#69f0ae" : "rgba(95, 242, 255, 0.35)";
-      ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.arc(0, 0, 14, 0, Math.PI * 2); ctx.stroke();
-      ctx.fillStyle = cp.active ? "#69f0ae" : "rgba(95, 242, 255, 0.2)";
-      ctx.beginPath(); ctx.arc(0, 0, 5, 0, Math.PI * 2); ctx.fill();
-      ctx.restore();
-    });
-
-    // Industrial Piston Machinery on upper flanks
-    [W * 0.06, W * 0.94].forEach((mx, idx) => {
-      const pistonY = H * 0.22 + Math.sin(timeSec * 2.2 + idx * Math.PI) * 18;
-      ctx.fillStyle = "#1b2834";
-      ctx.strokeStyle = "#ffd580";
-      ctx.lineWidth = 2;
-      ctx.fillRect(mx - 10, 0, 20, pistonY);
-      ctx.strokeRect(mx - 10, 0, 20, pistonY);
-    });
-
-    // Falling Rocks
-    rocks.forEach((rk) => {
-      ctx.save();
-      ctx.translate(rk.x, rk.y);
-      ctx.rotate(rk.rot);
-      ctx.fillStyle = "#3a2d28";
-      ctx.strokeStyle = "#ff7b2e";
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.moveTo(-rk.radius, -rk.radius * 0.4);
-      ctx.lineTo(0, -rk.radius);
-      ctx.lineTo(rk.radius, -rk.radius * 0.2);
-      ctx.lineTo(rk.radius * 0.6, rk.radius);
-      ctx.lineTo(-rk.radius * 0.7, rk.radius * 0.8);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-      ctx.restore();
-    });
-
     // Mechanical Puzzle Systems: Valves, Switches, Rotating Lock, Steam Bridge
     valves.forEach((v) => {
       if (v.open) {
@@ -1456,81 +1374,6 @@
       ctx.restore();
     });
 
-    // Atmospheric lightning timer
-    lightningTimer -= dt;
-    if (lightningTimer <= 0) {
-      const startX = W * (0.2 + Math.random() * 0.6);
-      const pts = [{ x: startX, y: 0 }];
-      let cx = startX;
-      let cy = 0;
-      for (let i = 0; i < 6; i++) {
-        cx += (Math.random() - 0.5) * 70;
-        cy += 24 + Math.random() * 26;
-        pts.push({ x: cx, y: cy });
-      }
-      lightningBolt = { pts, life: 0.22, maxLife: 0.22 };
-      lightningTimer = 3.2 + Math.random() * 4.5;
-    }
-    if (lightningBolt) {
-      lightningBolt.life -= dt;
-      if (lightningBolt.life <= 0) lightningBolt = null;
-    }
-
-    // Earthquake & Tectonic Disturbances
-    quakeTimer -= dt;
-    if (quakeTimer <= 0) {
-      quakeTime = 1.6;
-      quakeTimer = 6.5 + Math.random() * 5.0;
-      playTone(75, 0.45, "sawtooth", 0.06, 45);
-      // Spawn 2-3 falling rocks
-      const rockCount = 2 + Math.floor(Math.random() * 2);
-      for (let r = 0; r < rockCount; r++) {
-        rocks.push({
-          x: 60 + Math.random() * (W - 120),
-          y: -20 - Math.random() * 40,
-          vy: 120 + Math.random() * 90,
-          radius: 10 + Math.random() * 7,
-          rot: Math.random() * Math.PI
-        });
-      }
-    }
-    if (quakeTime > 0) {
-      quakeTime = Math.max(0, quakeTime - dt);
-      // Tectonic shift nudges unstabilized platforms
-      platforms.forEach((p) => {
-        if (!p.stabilized) {
-          p.angularVel += (Math.random() - 0.5) * 1.4 * dt;
-        }
-      });
-    }
-
-    // Falling rocks physics & collision
-    for (let i = rocks.length - 1; i >= 0; i--) {
-      const rk = rocks[i];
-      rk.vy += 260 * dt;
-      rk.y += rk.vy * dt;
-      rk.rot += 2.5 * dt;
-
-      if (Math.hypot(player.x - rk.x, player.y - rk.y) < player.radius + rk.radius) {
-        if (player.hitFlash <= 0) {
-          player.hitFlash = 0.5;
-          player.vy += 120;
-          player.vx += (player.x >= rk.x ? 1 : -1) * 140;
-          score = Math.max(0, score - 35);
-          combo = 1;
-          playTone(130, 0.18, "sawtooth", 0.07, 70);
-        }
-        rocks.splice(i, 1);
-        continue;
-      }
-      if (Math.hypot(drone.x - rk.x, drone.y - rk.y) < drone.radius + rk.radius) {
-        drone.vy += 110;
-        rocks.splice(i, 1);
-        continue;
-      }
-      if (rk.y > H + 30) rocks.splice(i, 1);
-    }
-
     // Mechanical Puzzle Systems: Steam-Powered Bridge, Valves, Switches, Rotating Lock
     if (bridge.extend > 0.05) {
       const bw = bridge.width * bridge.extend;
@@ -1613,79 +1456,6 @@
       ctx.stroke();
       ctx.restore();
     });
-
-    // Mechanical Puzzle Systems: Valves, Switches, Rotating Lock, Steam Bridge
-    valves.forEach((v) => {
-      if (v.open) {
-        v.spin += 4 * dt;
-        return;
-      }
-      const nearPlayer = Math.hypot(player.x - v.x, player.y - v.y) < player.radius + v.radius + 10;
-      const nearDrone = Math.hypot(drone.x - v.x, drone.y - v.y) < drone.radius + v.radius + 10;
-      if (nearPlayer || nearDrone) {
-        v.open = true;
-        score += 150;
-        playTone(480, 0.2, "triangle", 0.08, 720);
-      }
-    });
-
-    switches.forEach((sw) => {
-      if (sw.active) return;
-      const hitP = Math.hypot(player.x - sw.x, player.y - sw.y) < player.radius + sw.radius;
-      const hitD = Math.hypot(drone.x - sw.x, drone.y - sw.y) < drone.radius + sw.radius;
-      if (hitP || hitD) {
-        sw.active = true;
-        score += 150;
-        playTone(600, 0.16, "triangle", 0.08, 900);
-      }
-    });
-
-    const openValves = valves.filter((v) => v.open).length;
-    const activeSwitches = switches.filter((s) => s.active).length;
-    bridge.active = openValves >= 1 || activeSwitches >= 1;
-    bridge.extend += ((bridge.active ? 1 : 0) - bridge.extend) * 4 * dt;
-
-    if (openValves === valves.length && activeSwitches === switches.length && !lock.unlocked) {
-      lock.unlocked = true;
-      score += 300;
-      playTone(820, 0.25, "triangle", 0.09, 1180);
-      checkBeaconUnlock();
-    }
-    lock.angle += (lock.unlocked ? 2.5 : 0.4) * dt;
-
-    // Steam-Powered Bridge collision
-    if (bridge.extend > 0.75) {
-      const bHalf = (bridge.width * bridge.extend) / 2;
-      [player, drone].forEach((g) => {
-        if (Math.abs(g.x - bridge.x) <= bHalf && g.vy >= 0 && g.y + g.radius >= bridge.y - 6 && g.y + g.radius <= bridge.y + 14) {
-          g.y = bridge.y - g.radius;
-          g.vy = 0;
-        }
-      });
-    }
-
-    // Advanced Checkpoints & Survival Hull
-    checkpoints.forEach((cp) => {
-      if (!cp.active && Math.hypot(player.x - cp.x, player.y - cp.y) < player.radius + 20) {
-        cp.active = true;
-        respawnPos = { x: cp.x, y: cp.y - 12 };
-        score += 100;
-        playTone(680, 0.14, "sine", 0.07, 920);
-      }
-    });
-
-    if (player.hitFlash > 0) {
-      hull = Math.max(0, hull - 18 * dt);
-      if (hull <= 0) {
-        hull = 100;
-        player.x = respawnPos.x;
-        player.y = respawnPos.y;
-        player.vx = 0;
-        player.vy = 0;
-        player.pressure = 18;
-        player.overheated = false;
-      }
-    }
 
     // Particles
     particles.forEach((p) => {
