@@ -128,6 +128,8 @@
   let hazards = [];  // Steam vent obstacles
   let waves = [];    // Steam pressure waves
   let waveTimer = 0;
+  let lightningTimer = 3.5;
+  let lightningBolt = null;
   let cores = [];
   let particles = [];
   let collectedCores = 0;
@@ -765,6 +767,26 @@
       completeSector();
     }
 
+    // Atmospheric lightning timer
+    lightningTimer -= dt;
+    if (lightningTimer <= 0) {
+      const startX = W * (0.2 + Math.random() * 0.6);
+      const pts = [{ x: startX, y: 0 }];
+      let cx = startX;
+      let cy = 0;
+      for (let i = 0; i < 6; i++) {
+        cx += (Math.random() - 0.5) * 70;
+        cy += 24 + Math.random() * 26;
+        pts.push({ x: cx, y: cy });
+      }
+      lightningBolt = { pts, life: 0.22, maxLife: 0.22 };
+      lightningTimer = 3.2 + Math.random() * 4.5;
+    }
+    if (lightningBolt) {
+      lightningBolt.life -= dt;
+      if (lightningBolt.life <= 0) lightningBolt = null;
+    }
+
     // Particles
     for (let i = particles.length - 1; i >= 0; i--) {
       const p = particles[i];
@@ -779,12 +801,55 @@
 
   // ==================== RENDER LOOP ====================
   function render(timeSec) {
+    // Underground Geothermal Cavern Background
     const bg = ctx.createLinearGradient(0, 0, 0, H);
-    bg.addColorStop(0, "#050e16");
-    bg.addColorStop(0.65, "#0b2030");
-    bg.addColorStop(1, "#142a37");
+    bg.addColorStop(0, "#050912");
+    bg.addColorStop(0.6, "#0d1826");
+    bg.addColorStop(1, "#2a120a");
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, W, H);
+
+    // Atmospheric Lightning Flash
+    if (lightningBolt) {
+      const alpha = lightningBolt.life / lightningBolt.maxLife;
+      ctx.save();
+      ctx.fillStyle = `rgba(120, 235, 255, ${alpha * 0.08})`;
+      ctx.fillRect(0, 0, W, H);
+      ctx.strokeStyle = `rgba(165, 245, 255, ${alpha * 0.95})`;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      lightningBolt.pts.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Glowing Cavern Crystals (ceiling & walls)
+    [
+      { x: 42, y: 90, s: 1.0, col: "#5ff2ff" },
+      { x: W - 46, y: 110, s: 1.1, col: "#5ff2ff" },
+      { x: 64, y: H - 90, s: 0.9, col: "#ffb84d" },
+      { x: W - 64, y: H - 95, s: 0.95, col: "#ffb84d" }
+    ].forEach((c, idx) => {
+      const pulse = 0.7 + 0.3 * Math.sin(timeSec * 2.2 + idx);
+      ctx.save();
+      ctx.translate(c.x, c.y);
+      ctx.scale(c.s, c.s);
+      ctx.globalAlpha = pulse;
+      ctx.fillStyle = c.col;
+      ctx.beginPath();
+      ctx.moveTo(0, -24); ctx.lineTo(10, 0); ctx.lineTo(0, 18); ctx.lineTo(-10, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    });
+
+    // Magma Pools along cavern floor
+    const magmaGrad = ctx.createLinearGradient(0, H - 26, 0, H);
+    magmaGrad.addColorStop(0, "rgba(255, 95, 25, 0.25)");
+    magmaGrad.addColorStop(0.5, "rgba(255, 115, 30, 0.75)");
+    magmaGrad.addColorStop(1, "#ff4d1a");
+    ctx.fillStyle = magmaGrad;
+    ctx.fillRect(0, H - 22, W, 22);
 
     // Arena grid & geothermal magma floor glow
     ctx.strokeStyle = "rgba(95, 242, 255, 0.04)";
@@ -980,6 +1045,26 @@
       ctx.stroke();
       ctx.restore();
     });
+
+    // Atmospheric lightning timer
+    lightningTimer -= dt;
+    if (lightningTimer <= 0) {
+      const startX = W * (0.2 + Math.random() * 0.6);
+      const pts = [{ x: startX, y: 0 }];
+      let cx = startX;
+      let cy = 0;
+      for (let i = 0; i < 6; i++) {
+        cx += (Math.random() - 0.5) * 70;
+        cy += 24 + Math.random() * 26;
+        pts.push({ x: cx, y: cy });
+      }
+      lightningBolt = { pts, life: 0.22, maxLife: 0.22 };
+      lightningTimer = 3.2 + Math.random() * 4.5;
+    }
+    if (lightningBolt) {
+      lightningBolt.life -= dt;
+      if (lightningBolt.life <= 0) lightningBolt = null;
+    }
 
     // Particles
     particles.forEach((p) => {
