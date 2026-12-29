@@ -18,6 +18,8 @@
   const hudScore = document.getElementById("hud-score");
   const hudTimer = document.getElementById("hud-timer");
   const hudTemp = document.getElementById("hud-temp");
+  const hudEnergy = document.getElementById("hud-energy");
+  const hudHull = document.getElementById("hud-hull");
   const hudTilt = document.getElementById("hud-tilt");
   const hudPressureFill = document.getElementById("hud-pressure-fill");
   const btnGyro = document.getElementById("btn-gyro");
@@ -81,8 +83,8 @@
   let tempPhase = "WARM";
   let currentLevel = null;
 
-  // Input state (Dual Gyroscope: Primary = A/D/Space, Secondary = J/L/I)
-  const keys = { left: false, right: false, up: false, vent: false, left2: false, right2: false, up2: false };
+  // Input state (Dual Gyroscope: Primary = A/D/Space, Secondary = J/L/I, Q = Emergency Cool)
+  const keys = { left: false, right: false, up: false, vent: false, cool: false, left2: false, right2: false, up2: false };
   const pointer = { active: false, down: false, x: W / 2, y: H / 2 };
   const gyro = { enabled: false, gamma: 0, beta: 0 };
 
@@ -140,6 +142,7 @@
   let checkpoints = [];
   let respawnPos = { x: W * 0.35, y: H * 0.58 };
   let hull = 100;
+  let energy = 100;
   let cores = [];
   let particles = [];
   let collectedCores = 0;
@@ -211,6 +214,7 @@
     ];
     respawnPos = { x: W * 0.35, y: H * 0.58 };
     hull = 100;
+    energy = 100;
 
     // 5 staggered geysers across the basin
     geysers = [
@@ -263,6 +267,14 @@
     if (hudTemp) {
       hudTemp.textContent = tempPhase;
       hudTemp.style.color = tempPhase === "SURGE" ? "#ff6b2b" : tempPhase === "COOL" ? "#5ff2ff" : "#ffd580";
+    }
+    if (hudEnergy) {
+      hudEnergy.textContent = `${Math.round(energy)}%`;
+      hudEnergy.style.color = energy < 25 ? "#ff6b2b" : "#5ff2ff";
+    }
+    if (hudHull) {
+      hudHull.textContent = `${Math.round(hull)}%`;
+      hudHull.style.color = hull < 35 ? "#ff5c38" : "#69f0ae";
     }
     if (hudTilt) hudTilt.textContent = `${Math.round((player.tilt * 180) / Math.PI)}°`;
     if (hudPressureFill) {
@@ -361,6 +373,7 @@
       e.preventDefault();
     }
     if (code === "KeyE" || code === "ShiftLeft" || code === "ShiftRight") keys.vent = true;
+    if (code === "KeyQ") keys.cool = true;
     if (code === "KeyJ") keys.left2 = true;
     if (code === "KeyL") keys.right2 = true;
     if (code === "KeyI") keys.up2 = true;
@@ -372,6 +385,7 @@
     if (code === "ArrowRight" || code === "KeyD") keys.right = false;
     if (code === "Space" || code === "ArrowUp" || code === "KeyW") keys.up = false;
     if (code === "KeyE" || code === "ShiftLeft" || code === "ShiftRight") keys.vent = false;
+    if (code === "KeyQ") keys.cool = false;
     if (code === "KeyJ") keys.left2 = false;
     if (code === "KeyL") keys.right2 = false;
     if (code === "KeyI") keys.up2 = false;
@@ -500,10 +514,11 @@
     player.vx += steer * 640 * dt;
     player.vy += 310 * dt;
 
-    // Boost
-    const wantsBoost = (keys.up || pointer.down) && !player.overheated;
+    // Boost (requires energy & not overheated)
+    const wantsBoost = (keys.up || pointer.down) && !player.overheated && energy > 2;
     player.boostActive = wantsBoost;
     if (wantsBoost) {
+      energy = Math.max(0, energy - 16 * dt);
       player.vy -= 670 * dt;
       player.vx += Math.sin(player.tilt) * 260 * dt;
       player.pressure = Math.min(100, player.pressure + 34 * dt);
@@ -552,7 +567,27 @@
       }
     } else if (!wantsBoost) {
       player.pressure = Math.max(10, player.pressure - 14 * dt);
+      energy = Math.min(100, energy + 18 * dt);
       if (player.pressure <= 45) player.overheated = false;
+    }
+
+    // Emergency Cooling System (Q) & Overheat Mechanical Damage
+    if (keys.cool && energy > 5) {
+      energy = Math.max(0, energy - 28 * dt);
+      player.pressure = Math.max(10, player.pressure - 95 * dt);
+      if (player.pressure <= 45) player.overheated = false;
+      spawnParticle(
+        player.x + (Math.random() - 0.5) * 26,
+        player.y + (Math.random() - 0.5) * 26,
+        (Math.random() - 0.5) * 90,
+        -60 - Math.random() * 60,
+        5 + Math.random() * 4,
+        "rgba(95, 242, 255, 0.75)",
+        0.4
+      );
+    }
+    if (player.overheated) {
+      hull = Math.max(0, hull - 8 * dt);
     }
 
     // Geysers
