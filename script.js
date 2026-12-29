@@ -233,7 +233,90 @@ const soundToggle = document.getElementById("sound-toggle");
 soundToggle.addEventListener("click", () => {
   soundEnabled = !soundEnabled;
   soundToggle.setAttribute("aria-pressed", String(soundEnabled));
+  if (window.GeyserGame && typeof window.GeyserGame.setSound === "function") {
+    window.GeyserGame.setSound(soundEnabled);
+  }
 });
+
+// ==================== PROGRESS PERSISTENCE ====================
+const STORAGE_KEY = "geyser_gyroscope_progress_v1";
+
+function loadProgress() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+    if (!Array.isArray(saved)) return;
+    saved.forEach((item) => {
+      const lvl = LEVELS.find((l) => l.id === item.id);
+      if (lvl) {
+        lvl.unlocked = Boolean(item.unlocked);
+        lvl.stars = Math.max(lvl.stars, Number(item.stars) || 0);
+        if (item.bestTime && item.bestTime !== "--:--") lvl.bestTime = item.bestTime;
+      }
+    });
+  } catch {
+    // Ignore storage errors in restricted environments
+  }
+}
+
+function saveProgress() {
+  try {
+    const data = LEVELS.map(({ id, unlocked, stars, bestTime }) => ({ id, unlocked, stars, bestTime }));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function formatBestTime(sec) {
+  const total = Math.max(0, Math.floor(sec));
+  const m = String(Math.floor(total / 60)).padStart(2, "0");
+  const s = String(total % 60).padStart(2, "0");
+  return `${m}:${s}`;
+}
+
+window.onSectorCleared = function (levelId, stars, timeSec) {
+  const lvl = LEVELS.find((l) => l.id === levelId);
+  if (lvl) {
+    lvl.stars = Math.max(lvl.stars, stars);
+    lvl.bestTime = formatBestTime(timeSec);
+  }
+  const next = LEVELS.find((l) => l.id === levelId + 1);
+  if (next) next.unlocked = true;
+  saveProgress();
+  updateSelectedPreview();
+};
+
+// Overlay button wiring
+const btnResume = document.getElementById("btn-resume");
+if (btnResume) btnResume.addEventListener("click", () => window.GeyserGame && window.GeyserGame.resume());
+
+const btnRestart = document.getElementById("btn-restart");
+if (btnRestart) btnRestart.addEventListener("click", () => window.GeyserGame && window.GeyserGame.restart());
+
+const btnPauseMenu = document.getElementById("btn-pause-menu");
+if (btnPauseMenu) btnPauseMenu.addEventListener("click", () => showScreen("title-screen"));
+
+const btnReplay = document.getElementById("btn-replay-level");
+if (btnReplay) btnReplay.addEventListener("click", () => window.GeyserGame && window.GeyserGame.restart());
+
+const btnClearLevels = document.getElementById("btn-clear-levels");
+if (btnClearLevels) btnClearLevels.addEventListener("click", () => showScreen("levels-screen"));
+
+const btnNextLevel = document.getElementById("btn-next-level");
+if (btnNextLevel) {
+  btnNextLevel.addEventListener("click", () => {
+    const next = LEVELS.find((l) => l.id === selectedLevelId + 1 && l.unlocked);
+    if (next) {
+      selectedLevelId = next.id;
+      updateSelectedPreview();
+      launchLevel();
+    } else {
+      showScreen("levels-screen");
+    }
+  });
+}
+
+loadProgress();
 
 window.addEventListener("keydown", (event) => {
   const titleActive = !document.getElementById("title-screen").hidden;

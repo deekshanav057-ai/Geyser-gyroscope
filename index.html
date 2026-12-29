@@ -266,6 +266,10 @@
             <strong id="hud-cores">0 / 3</strong>
           </div>
           <div class="hud-pill">
+            <span class="hud-label">TIME</span>
+            <strong id="hud-timer">00:00</strong>
+          </div>
+          <div class="hud-pill">
             <span class="hud-label">TILT</span>
             <strong id="hud-tilt">0&deg;</strong>
           </div>
@@ -295,10 +299,44 @@
 
       <div class="arena-wrap">
         <canvas id="game-canvas" width="960" height="540" tabindex="0" aria-label="Geyser Gyroscope gameplay canvas"></canvas>
+
+        <!-- Pause Overlay -->
+        <div id="pause-overlay" class="arena-overlay" hidden>
+          <div class="overlay-card">
+            <span class="panel-kicker">GYROSCOPE HALTED</span>
+            <h3 class="overlay-title">PAUSED</h3>
+            <div class="overlay-actions">
+              <button id="btn-resume" class="btn btn-primary btn-compact" type="button">RESUME</button>
+              <button id="btn-restart" class="btn btn-secondary" type="button">RESTART</button>
+              <button id="btn-pause-menu" class="btn btn-secondary" type="button">MAIN MENU</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Sector Clear Overlay -->
+        <div id="clear-overlay" class="arena-overlay" hidden>
+          <div class="overlay-card">
+            <span class="panel-kicker">STABILIZATION COMPLETE</span>
+            <h3 class="overlay-title">SECTOR CLEARED</h3>
+            <div class="clear-stars" id="clear-stars" aria-label="Stars earned">&#9733;&#9733;&#9733;</div>
+            <div class="clear-stats">
+              <div><span class="hud-label">TIME</span><strong id="clear-time">00:00</strong></div>
+              <div><span class="hud-label">SCORE</span><strong id="clear-score">0</strong></div>
+            </div>
+            <div class="overlay-actions">
+              <button id="btn-next-level" class="btn btn-primary btn-compact" type="button">NEXT SECTOR</button>
+              <button id="btn-replay-level" class="btn btn-secondary" type="button">REPLAY</button>
+              <button id="btn-clear-levels" class="btn btn-secondary" type="button">LEVELS</button>
+            </div>
+          </div>
+        </div>
+
         <div class="arena-hint" id="arena-hint">
           <kbd>A</kbd><kbd>D</kbd> / <kbd>&larr;</kbd><kbd>&rarr;</kbd> Tilt &bull;
           <kbd>SPACE</kbd> / Hold Click Boost &bull;
-          <kbd>E</kbd> / <kbd>SHIFT</kbd> Vent
+          <kbd>E</kbd> / <kbd>SHIFT</kbd> Vent &bull;
+          <kbd>P</kbd> Pause &bull;
+          <kbd>R</kbd> Restart
         </div>
       </div>
     </section>
