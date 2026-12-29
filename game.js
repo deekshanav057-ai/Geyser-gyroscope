@@ -1147,6 +1147,42 @@
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, W, H);
 
+    // Final Geothermal Observatory: Massive Central Gyroscope & Energy Core
+    ctx.save();
+    ctx.translate(W * 0.5, H * 0.48);
+    const obsGlow = ctx.createRadialGradient(0, 0, 12, 0, 0, 170);
+    obsGlow.addColorStop(0, "rgba(95, 242, 255, 0.16)");
+    obsGlow.addColorStop(0.55, "rgba(255, 213, 128, 0.06)");
+    obsGlow.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = obsGlow;
+    ctx.beginPath(); ctx.arc(0, 0, 170, 0, Math.PI * 2); ctx.fill();
+
+    // Giant Outer Observatory Ring
+    ctx.save();
+    ctx.rotate(timeSec * 0.18);
+    ctx.strokeStyle = "rgba(255, 213, 128, 0.18)";
+    ctx.lineWidth = 4;
+    ctx.setLineDash([18, 12]);
+    ctx.beginPath(); ctx.arc(0, 0, 145, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+
+    // Giant Mid Cyan Conduit Ring
+    ctx.save();
+    ctx.rotate(-timeSec * 0.32);
+    ctx.strokeStyle = "rgba(95, 242, 255, 0.2)";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.ellipse(0, 0, 132, 54, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+
+    // Giant Inner Observatory Ring
+    ctx.save();
+    ctx.rotate(timeSec * 0.45);
+    ctx.strokeStyle = "rgba(105, 240, 174, 0.2)";
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.ellipse(0, 0, 96, 36, Math.PI / 3, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+    ctx.restore();
+
     // Atmospheric Lightning Flash
     if (lightningBolt) {
       const alpha = lightningBolt.life / lightningBolt.maxLife;
