@@ -133,6 +133,10 @@
   let quakeTimer = 7.0;
   let quakeTime = 0;
   let rocks = [];
+  let valves = [];
+  let switches = [];
+  let bridge = { x: W * 0.5, y: H * 0.42, width: 150, active: false, extend: 0 };
+  let lock = { x: W * 0.5, y: H * 0.19, radius: 18, angle: 0, unlocked: false };
   let cores = [];
   let particles = [];
   let collectedCores = 0;
@@ -186,6 +190,18 @@
     quakeTimer = 6.5;
     quakeTime = 0;
     rocks = [];
+
+    // Mechanical Puzzle Systems: Pressure Valves, Switches, Rotating Lock, Steam Bridge
+    valves = [
+      { x: W * 0.14, y: H * 0.68, radius: 16, spin: 0, open: false },
+      { x: W * 0.86, y: H * 0.68, radius: 16, spin: 0, open: false }
+    ];
+    switches = [
+      { x: W * 0.34, y: H * 0.42, radius: 13, active: false },
+      { x: W * 0.66, y: H * 0.42, radius: 13, active: false }
+    ];
+    bridge = { x: W * 0.5, y: H * 0.42, width: 150, active: false, extend: 0 };
+    lock = { x: W * 0.5, y: H * 0.19, radius: 18, angle: 0, unlocked: false };
 
     // 5 staggered geysers across the basin
     geysers = [
@@ -848,6 +864,47 @@
       if (rk.y > H + 30) rocks.splice(i, 1);
     }
 
+    // Mechanical Puzzle Systems: Steam-Powered Bridge, Valves, Switches, Rotating Lock
+    if (bridge.extend > 0.05) {
+      const bw = bridge.width * bridge.extend;
+      ctx.fillStyle = "rgba(25, 58, 72, 0.92)";
+      ctx.strokeStyle = "#5ff2ff";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.roundRect(bridge.x - bw / 2, bridge.y - 5, bw, 10, 5);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    valves.forEach((v) => {
+      ctx.save();
+      ctx.translate(v.x, v.y);
+      ctx.rotate(v.spin);
+      ctx.strokeStyle = v.open ? "#69f0ae" : "#ffd580";
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(0, 0, v.radius, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(-v.radius, 0); ctx.lineTo(v.radius, 0);
+      ctx.moveTo(0, -v.radius); ctx.lineTo(0, v.radius);
+      ctx.stroke();
+      ctx.restore();
+    });
+
+    switches.forEach((sw) => {
+      ctx.fillStyle = sw.active ? "#69f0ae" : "#ff9d3b";
+      ctx.strokeStyle = "#fff5db";
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(sw.x, sw.y, sw.radius, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    });
+
+    ctx.save();
+    ctx.translate(lock.x, lock.y);
+    ctx.rotate(lock.angle);
+    ctx.strokeStyle = lock.unlocked ? "#69f0ae" : "#ff6b2b";
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(0, 0, lock.radius, 0, Math.PI * 1.5); ctx.stroke();
+    ctx.restore();
+
     // Falling Rocks
     rocks.forEach((rk) => {
       ctx.save();
@@ -867,6 +924,55 @@
       ctx.stroke();
       ctx.restore();
     });
+
+    // Mechanical Puzzle Systems: Valves, Switches, Rotating Lock, Steam Bridge
+    valves.forEach((v) => {
+      if (v.open) {
+        v.spin += 4 * dt;
+        return;
+      }
+      const nearPlayer = Math.hypot(player.x - v.x, player.y - v.y) < player.radius + v.radius + 10;
+      const nearDrone = Math.hypot(drone.x - v.x, drone.y - v.y) < drone.radius + v.radius + 10;
+      if (nearPlayer || nearDrone) {
+        v.open = true;
+        score += 150;
+        playTone(480, 0.2, "triangle", 0.08, 720);
+      }
+    });
+
+    switches.forEach((sw) => {
+      if (sw.active) return;
+      const hitP = Math.hypot(player.x - sw.x, player.y - sw.y) < player.radius + sw.radius;
+      const hitD = Math.hypot(drone.x - sw.x, drone.y - sw.y) < drone.radius + sw.radius;
+      if (hitP || hitD) {
+        sw.active = true;
+        score += 150;
+        playTone(600, 0.16, "triangle", 0.08, 900);
+      }
+    });
+
+    const openValves = valves.filter((v) => v.open).length;
+    const activeSwitches = switches.filter((s) => s.active).length;
+    bridge.active = openValves >= 1 || activeSwitches >= 1;
+    bridge.extend += ((bridge.active ? 1 : 0) - bridge.extend) * 4 * dt;
+
+    if (openValves === valves.length && activeSwitches === switches.length && !lock.unlocked) {
+      lock.unlocked = true;
+      score += 300;
+      playTone(820, 0.25, "triangle", 0.09, 1180);
+    }
+    lock.angle += (lock.unlocked ? 2.5 : 0.4) * dt;
+
+    // Steam-Powered Bridge collision
+    if (bridge.extend > 0.75) {
+      const bHalf = (bridge.width * bridge.extend) / 2;
+      [player, drone].forEach((g) => {
+        if (Math.abs(g.x - bridge.x) <= bHalf && g.vy >= 0 && g.y + g.radius >= bridge.y - 6 && g.y + g.radius <= bridge.y + 14) {
+          g.y = bridge.y - g.radius;
+          g.vy = 0;
+        }
+      });
+    }
 
     // Particles
     for (let i = particles.length - 1; i >= 0; i--) {
@@ -1208,6 +1314,47 @@
       if (rk.y > H + 30) rocks.splice(i, 1);
     }
 
+    // Mechanical Puzzle Systems: Steam-Powered Bridge, Valves, Switches, Rotating Lock
+    if (bridge.extend > 0.05) {
+      const bw = bridge.width * bridge.extend;
+      ctx.fillStyle = "rgba(25, 58, 72, 0.92)";
+      ctx.strokeStyle = "#5ff2ff";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.roundRect(bridge.x - bw / 2, bridge.y - 5, bw, 10, 5);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    valves.forEach((v) => {
+      ctx.save();
+      ctx.translate(v.x, v.y);
+      ctx.rotate(v.spin);
+      ctx.strokeStyle = v.open ? "#69f0ae" : "#ffd580";
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(0, 0, v.radius, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(-v.radius, 0); ctx.lineTo(v.radius, 0);
+      ctx.moveTo(0, -v.radius); ctx.lineTo(0, v.radius);
+      ctx.stroke();
+      ctx.restore();
+    });
+
+    switches.forEach((sw) => {
+      ctx.fillStyle = sw.active ? "#69f0ae" : "#ff9d3b";
+      ctx.strokeStyle = "#fff5db";
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(sw.x, sw.y, sw.radius, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    });
+
+    ctx.save();
+    ctx.translate(lock.x, lock.y);
+    ctx.rotate(lock.angle);
+    ctx.strokeStyle = lock.unlocked ? "#69f0ae" : "#ff6b2b";
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(0, 0, lock.radius, 0, Math.PI * 1.5); ctx.stroke();
+    ctx.restore();
+
     // Falling Rocks
     rocks.forEach((rk) => {
       ctx.save();
@@ -1227,6 +1374,55 @@
       ctx.stroke();
       ctx.restore();
     });
+
+    // Mechanical Puzzle Systems: Valves, Switches, Rotating Lock, Steam Bridge
+    valves.forEach((v) => {
+      if (v.open) {
+        v.spin += 4 * dt;
+        return;
+      }
+      const nearPlayer = Math.hypot(player.x - v.x, player.y - v.y) < player.radius + v.radius + 10;
+      const nearDrone = Math.hypot(drone.x - v.x, drone.y - v.y) < drone.radius + v.radius + 10;
+      if (nearPlayer || nearDrone) {
+        v.open = true;
+        score += 150;
+        playTone(480, 0.2, "triangle", 0.08, 720);
+      }
+    });
+
+    switches.forEach((sw) => {
+      if (sw.active) return;
+      const hitP = Math.hypot(player.x - sw.x, player.y - sw.y) < player.radius + sw.radius;
+      const hitD = Math.hypot(drone.x - sw.x, drone.y - sw.y) < drone.radius + sw.radius;
+      if (hitP || hitD) {
+        sw.active = true;
+        score += 150;
+        playTone(600, 0.16, "triangle", 0.08, 900);
+      }
+    });
+
+    const openValves = valves.filter((v) => v.open).length;
+    const activeSwitches = switches.filter((s) => s.active).length;
+    bridge.active = openValves >= 1 || activeSwitches >= 1;
+    bridge.extend += ((bridge.active ? 1 : 0) - bridge.extend) * 4 * dt;
+
+    if (openValves === valves.length && activeSwitches === switches.length && !lock.unlocked) {
+      lock.unlocked = true;
+      score += 300;
+      playTone(820, 0.25, "triangle", 0.09, 1180);
+    }
+    lock.angle += (lock.unlocked ? 2.5 : 0.4) * dt;
+
+    // Steam-Powered Bridge collision
+    if (bridge.extend > 0.75) {
+      const bHalf = (bridge.width * bridge.extend) / 2;
+      [player, drone].forEach((g) => {
+        if (Math.abs(g.x - bridge.x) <= bHalf && g.vy >= 0 && g.y + g.radius >= bridge.y - 6 && g.y + g.radius <= bridge.y + 14) {
+          g.y = bridge.y - g.radius;
+          g.vy = 0;
+        }
+      });
+    }
 
     // Particles
     particles.forEach((p) => {
