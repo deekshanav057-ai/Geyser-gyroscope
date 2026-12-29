@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Geyser Gyroscope</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Orbitron:wght@600;800;900&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Ambient Animated Background -->
+  <canvas id="bg-canvas" aria-hidden="true"></canvas>
+  <div class="vignette" aria-hidden="true"></div>
+  <div class="grid-overlay" aria-hidden="true"></div>
+
+  <!-- Top Utility Bar -->
+  <header class="top-bar" role="banner">
+    <div class="status-pill">
+      <span class="pulse-dot" aria-hidden="true"></span>
+      <span>CORE PRESSURE: NOMINAL</span>
+    </div>
+    <div class="utility-actions">
+      <button id="sound-toggle" class="icon-btn" type="button" aria-label="Toggle sound" aria-pressed="true">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M11 5L6 9H2v6h4l5 4V5z" />
+          <path class="sound-waves" d="M15.54 8.46a5 5 0 0 1 0 7.07M19.07 4.93a10 10 0 0 1 0 14.14" />
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main App Container -->
+  <main class="app-shell">
+    <!-- ==================== TITLE SCREEN ==================== -->
+    <section id="title-screen" class="screen active" aria-label="Title Screen">
+      <div class="hero-content">
+        <!-- Custom SVG Game Logo -->
+        <div class="logo-wrap" aria-label="Geyser Gyroscope Logo">
+          <svg class="logo-emblem" viewBox="0 0 220 220" width="164" height="164" role="img" aria-hidden="true">
+            <defs>
+              <linearGradient id="brassGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#ffd580" />
+                <stop offset="50%" stop-color="#e89b3c" />
+                <stop offset="100%" stop-color="#8c4f14" />
+              </linearGradient>
+              <linearGradient id="steamGrad" x1="0%" y1="100%" x2="0%" y2="0%">
+                <stop offset="0%" stop-color="#ff6b2b" />
+                <stop offset="55%" stop-color="#ffb84d" />
+                <stop offset="100%" stop-color="#5ff2ff" />
+              </linearGradient>
+              <filter id="glow">
+                <feGaussianBlur stdDeviation="3.5" result="blur" />
+                <feMerge>
+                  <feMergeNode in="blur" />
+                  <feMergeNode in="SourceGraphic" />
+                </feMerge>
+              </filter>
+            </defs>
+
+            <!-- Outer Gimbal Ring -->
+            <circle class="ring-outer" cx="110" cy="110" r="96" fill="none" stroke="url(#brassGrad)" stroke-width="5" stroke-dasharray="14 8" />
+            <!-- Inner Precision Ring -->
+            <circle class="ring-mid" cx="110" cy="110" r="76" fill="none" stroke="#5ff2ff" stroke-width="2.5" opacity="0.85" />
+            <!-- Tilted Gyroscope Ellipses -->
+            <ellipse class="gyro-a" cx="110" cy="110" rx="88" ry="30" fill="none" stroke="url(#brassGrad)" stroke-width="4" transform="rotate(-24 110 110)" />
+            <ellipse class="gyro-b" cx="110" cy="110" rx="88" ry="30" fill="none" stroke="#5ff2ff" stroke-width="2.5" transform="rotate(24 110 110)" opacity="0.85" />
+            <!-- Rising Geyser Plume -->
+            <path class="geyser-plume" filter="url(#glow)" d="M110 38 C124 68, 134 92, 128 122 C123 144, 118 158, 110 176 C102 158, 97 144, 92 122 C86 92, 96 68, 110 38 Z" fill="url(#steamGrad)" />
+            <!-- Central Rotor Core -->
+            <circle cx="110" cy="110" r="16" fill="#0b1520" stroke="#ffd580" stroke-width="4" />
+            <circle cx="110" cy="110" r="6" fill="#5ff2ff" filter="url(#glow)" />
+            <!-- Cardinal Ticks -->
+            <line x1="110" y1="6" x2="110" y2="22" stroke="#ffd580" stroke-width="4" stroke-linecap="round" />
+            <line x1="110" y1="198" x2="110" y2="214" stroke="#ffd580" stroke-width="4" stroke-linecap="round" />
+            <line x1="6" y1="110" x2="22" y2="110" stroke="#5ff2ff" stroke-width="3" stroke-linecap="round" />
+            <line x1="198" y1="110" x2="214" y2="110" stroke="#5ff2ff" stroke-width="3" stroke-linecap="round" />
+          </svg>
+
+          <div class="title-lockup">
+            <span class="title-kicker">THERMAL BALANCE &bull; PRECISION FLIGHT</span>
+            <h1 class="game-title">
+              <span class="title-geyser">GEYSER</span>
+              <span class="title-gyro">GYROSCOPE</span>
+            </h1>
+            <p class="game-tagline">Ride the steam plumes. Stabilize the rings. Master the core.</p>
+          </div>
+        </div>
+
+        <!-- Primary Menu Actions -->
+        <nav class="menu-actions" aria-label="Main Menu">
+          <button id="btn-start" class="btn btn-primary" type="button">
+            <span class="btn-glow" aria-hidden="true"></span>
+            <span class="btn-label">START GAME</span>
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true">
+              <path d="M8 5v14l11-7z" />
+            </svg>
+          </button>
+
+          <div class="secondary-actions">
+            <button id="btn-levels" class="btn btn-secondary" type="button">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <rect x="3" y="3" width="7" height="7" rx="1" />
+                <rect x="14" y="3" width="7" height="7" rx="1" />
+                <rect x="3" y="14" width="7" height="7" rx="1" />
+                <rect x="14" y="14" width="7" height="7" rx="1" />
+              </svg>
+              <span>LEVEL SELECT</span>
+            </button>
+
+            <button id="btn-instructions" class="btn btn-secondary" type="button">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <circle cx="12" cy="12" r="10" />
+                <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
+                <line x1="12" y1="17" x2="12.01" y2="17" />
+              </svg>
+              <span>HOW TO PLAY</span>
+            </button>
+          </div>
+        </nav>
+
+        <div class="selected-preview" id="selected-preview">
+          <span>NEXT SECTOR:</span>
+          <strong id="preview-level-name">01 &mdash; Steam Basin</strong>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== LEVEL SELECT SCREEN ==================== -->
+    <section id="levels-screen" class="screen" aria-label="Level Selection" hidden>
+      <div class="panel-container">
+        <div class="panel-header">
+          <button class="btn-back" data-target="title-screen" type="button">
+            &larr; BACK
+          </button>
+          <div>
+            <span class="panel-kicker">SECTOR DIRECTORY</span>
+            <h2 class="panel-title">SELECT LEVEL</h2>
+          </div>
+          <div class="progress-summary">
+            <span id="total-stars">6 / 18</span>
+            <span class="star-icon" aria-hidden="true">&#9733;</span>
+          </div>
+        </div>
+
+        <div id="level-grid" class="level-grid" role="list">
+          <!-- Populated dynamically by script.js -->
+        </div>
+
+        <div class="level-footer">
+          <div class="selected-detail">
+            <span class="detail-label">SELECTED:</span>
+            <strong id="level-detail-title">Steam Basin</strong>
+            <span class="detail-meta" id="level-detail-meta">Difficulty: Easy &bull; Best: 01:12</span>
+          </div>
+          <button id="btn-launch-selected" class="btn btn-primary btn-compact" type="button">
+            <span>LAUNCH LEVEL</span>
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true">
+              <path d="M8 5v14l11-7z" />
+            </svg>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== INSTRUCTIONS SCREEN ==================== -->
+    <section id="instructions-screen" class="screen" aria-label="Instructions" hidden>
+      <div class="panel-container instructions-panel">
+        <div class="panel-header">
+          <button class="btn-back" data-target="title-screen" type="button">
+            &larr; BACK
+          </button>
+          <div>
+            <span class="panel-kicker">OPERATOR MANUAL</span>
+            <h2 class="panel-title">HOW TO PLAY</h2>
+          </div>
+          <div class="manual-badge">MK-IV</div>
+        </div>
+
+        <div class="instructions-grid">
+          <article class="instruction-card">
+            <div class="inst-icon cyan" aria-hidden="true">&#8635;</div>
+            <h3>1. Stabilize the Gyroscope</h3>
+            <p>Tilt left and right to keep the brass gimbal aligned with the rising thermal column. Losing balance drains stability.</p>
+          </article>
+
+          <article class="instruction-card">
+            <div class="inst-icon amber" aria-hidden="true">&#9650;</div>
+            <h3>2. Ride the Geyser Plumes</h3>
+            <p>Use steam vents for vertical lift. Release your boost at peak pressure to vault across fractured canyon gaps.</p>
+          </article>
+
+          <article class="instruction-card">
+            <div class="inst-icon orange" aria-hidden="true">&#9888;</div>
+            <h3>3. Manage Core Pressure</h3>
+            <p>Watch the pressure gauge. Vent excess steam before hitting the redline to avoid overheating your rotor.</p>
+          </article>
+
+          <article class="instruction-card">
+            <div class="inst-icon green" aria-hidden="true">&#9733;</div>
+            <h3>4. Collect Thermal Cores</h3>
+            <p>Gather all 3 golden cores per sector and reach the stabilization beacon to unlock deeper geothermal chambers.</p>
+          </article>
+        </div>
+
+        <div class="controls-bar">
+          <div class="control-item">
+            <div class="keys"><kbd>A</kbd><kbd>D</kbd> or <kbd>&larr;</kbd><kbd>&rarr;</kbd></div>
+            <span>Tilt Gyro</span>
+          </div>
+          <div class="control-item">
+            <div class="keys"><kbd>SPACE</kbd></div>
+            <span>Geyser Boost</span>
+          </div>
+          <div class="control-item">
+            <div class="keys"><kbd>E</kbd> / <kbd>SHIFT</kbd></div>
+            <span>Vent Steam</span>
+          </div>
+          <div class="control-item">
+            <div class="keys"><kbd>P</kbd> / <kbd>ESC</kbd></div>
+            <span>Pause</span>
+          </div>
+        </div>
+
+        <div class="instructions-footer">
+          <button class="btn btn-primary btn-compact" data-action="start-from-instructions" type="button">
+            <span>GOT IT &mdash; START</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== LAUNCH PREVIEW OVERLAY ==================== -->
+    <section id="launch-screen" class="screen" aria-label="Level Launch Preview" hidden>
+      <div class="launch-card">
+        <span class="panel-kicker">INITIALIZING GYROSCOPE</span>
+        <h2 id="launch-level-title" class="launch-title">01 &mdash; Steam Basin</h2>
+        <p id="launch-level-desc" class="launch-desc">Gentle steam vents and wide landing rings. Ideal for calibrating your tilt control.</p>
+
+        <div class="launch-meter" aria-hidden="true">
+          <div class="launch-meter-fill" id="launch-meter-fill"></div>
+        </div>
+        <div class="launch-status" id="launch-status">Pressurizing thermal chamber...</div>
+
+        <div class="launch-actions">
+          <button class="btn btn-secondary" data-target="levels-screen" type="button">CHANGE LEVEL</button>
+          <button class="btn btn-primary btn-compact" data-target="title-screen" type="button">MAIN MENU</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== GAMEPLAY SCREEN ==================== -->
+    <section id="game-screen" class="screen game-screen" aria-label="Game Arena" hidden>
+      <div class="game-hud">
+        <div class="hud-group">
+          <div class="hud-pill">
+            <span class="hud-label">SECTOR</span>
+            <strong id="hud-level">01 &mdash; Steam Basin</strong>
+          </div>
+          <div class="hud-pill">
+            <span class="hud-label">CORES</span>
+            <strong id="hud-cores">0 / 3</strong>
+          </div>
+          <div class="hud-pill">
+            <span class="hud-label">TILT</span>
+            <strong id="hud-tilt">0&deg;</strong>
+          </div>
+        </div>
+
+        <div class="hud-group hud-center">
+          <div class="pressure-widget">
+            <span class="hud-label">CORE PRESSURE</span>
+            <div class="pressure-bar">
+              <div class="pressure-fill" id="hud-pressure-fill"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="hud-group">
+          <button id="btn-gyro" class="hud-btn" type="button" aria-pressed="false" title="Enable device gyroscope tilt controls">
+            GYRO: OFF
+          </button>
+          <button id="btn-vent" class="hud-btn" type="button" title="Vent steam (E / Shift / Right-Click)">
+            VENT
+          </button>
+          <button id="btn-pause" class="hud-btn hud-btn-warn" type="button">
+            MENU
+          </button>
+        </div>
+      </div>
+
+      <div class="arena-wrap">
+        <canvas id="game-canvas" width="960" height="540" tabindex="0" aria-label="Geyser Gyroscope gameplay canvas"></canvas>
+        <div class="arena-hint" id="arena-hint">
+          <kbd>A</kbd><kbd>D</kbd> / <kbd>&larr;</kbd><kbd>&rarr;</kbd> Tilt &bull;
+          <kbd>SPACE</kbd> / Hold Click Boost &bull;
+          <kbd>E</kbd> / <kbd>SHIFT</kbd> Vent
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="bottom-bar">
+    <span>GEYSER GYROSCOPE v1.0</span>
+    <span>PRESS <kbd>ENTER</kbd> TO START</span>
+  </footer>
+
+  <script src="game.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>
