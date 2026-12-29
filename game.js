@@ -636,9 +636,17 @@
     if (drone.y < pad2) { drone.y = pad2; drone.vy = Math.abs(drone.vy) * 0.3; }
     else if (drone.y > H - pad2 - 18) { drone.y = H - pad2 - 18; drone.vy = -Math.abs(drone.vy) * 0.25; }
 
-    // Platform balancing puzzle, moving structures & collision detection
+    // Platform balancing puzzle, collapsing platforms & moving structures
     player.groundedPlatform = null;
     platforms.forEach((plat) => {
+      if (plat.collapsed) {
+        plat.regenTimer -= dt;
+        if (plat.regenTimer <= 0) {
+          plat.collapsed = false;
+          plat.collapseTimer = 0;
+        }
+        return;
+      }
       // Update moving platform position
       const prevX = plat.x;
       const prevY = plat.y;
@@ -688,6 +696,7 @@
       if ((playerOnPlat || droneOnPlat) && !plat.stabilized) {
         const bothBoosting = playerOnPlat && droneOnPlat ? 1.5 : 1.0;
         if (Math.abs(plat.angle) < 0.08) {
+          plat.collapseTimer = Math.max(0, plat.collapseTimer - dt * 0.8);
           plat.stabProgress = Math.min(1, plat.stabProgress + (dt / 1.1) * bothBoosting);
           if (plat.stabProgress >= 1) {
             plat.stabilized = true;
@@ -700,6 +709,12 @@
           }
         } else {
           plat.stabProgress = Math.max(0, plat.stabProgress - dt * 0.4);
+          plat.collapseTimer += dt;
+          if (plat.collapseTimer >= 2.4) {
+            plat.collapsed = true;
+            plat.regenTimer = 2.5;
+            playTone(140, 0.2, "sawtooth", 0.06, 70);
+          }
         }
       } else if (!plat.stabilized) {
         plat.stabProgress = Math.max(0, plat.stabProgress - dt * 0.25);
@@ -1091,13 +1106,21 @@
       ctx.restore();
     });
 
-    // Magma Pools along cavern floor
-    const magmaGrad = ctx.createLinearGradient(0, H - 26, 0, H);
+    // Flowing Lava Pools along cavern floor
+    const magmaGrad = ctx.createLinearGradient(0, H - 28, 0, H);
     magmaGrad.addColorStop(0, "rgba(255, 95, 25, 0.25)");
-    magmaGrad.addColorStop(0.5, "rgba(255, 115, 30, 0.75)");
-    magmaGrad.addColorStop(1, "#ff4d1a");
+    magmaGrad.addColorStop(0.5, "rgba(255, 115, 30, 0.8)");
+    magmaGrad.addColorStop(1, "#ff3b14");
     ctx.fillStyle = magmaGrad;
-    ctx.fillRect(0, H - 22, W, 22);
+    ctx.beginPath();
+    ctx.moveTo(0, H);
+    for (let lx = 0; lx <= W; lx += 40) {
+      const ly = H - 20 + Math.sin(lx * 0.03 + timeSec * 3.2) * 4;
+      ctx.lineTo(lx, ly);
+    }
+    ctx.lineTo(W, H);
+    ctx.closePath();
+    ctx.fill();
 
     // Arena grid & geothermal magma floor glow
     ctx.strokeStyle = "rgba(95, 242, 255, 0.04)";
@@ -1233,8 +1256,9 @@
       ctx.stroke();
     });
 
-    // Dynamic Balancing Platforms
+    // Dynamic Balancing & Collapsing Platforms
     platforms.forEach((plat) => {
+      if (plat.collapsed) return;
       const absAng = Math.abs(plat.angle);
       const isBalanced = absAng < 0.08;
       const isDanger = absAng > 0.28;
