@@ -307,11 +307,12 @@
   }
 
   function checkBeaconUnlock() {
-    // Multiple stabilization routes: stabilize any 3 of 5 platforms + collect all 3 cores
+    // Interconnected Master Puzzle: stabilize >= 3 platforms, collect 3 cores, and unlock mechanical lock
     const stabCount = platforms.filter((p) => p.stabilized).length;
     const allCores = collectedCores === cores.length;
-    if (stabCount >= 3 && allCores && !beacon.active) {
+    if (stabCount >= 3 && allCores && lock.unlocked && !beacon.active) {
       beacon.active = true;
+      score += 500;
       playTone(740, 0.22, "triangle", 0.08, 1046);
     }
   }
@@ -1082,6 +1083,7 @@
       lock.unlocked = true;
       score += 300;
       playTone(820, 0.25, "triangle", 0.09, 1180);
+      checkBeaconUnlock();
     }
     lock.angle += (lock.unlocked ? 2.5 : 0.4) * dt;
 
@@ -1622,6 +1624,7 @@
       lock.unlocked = true;
       score += 300;
       playTone(820, 0.25, "triangle", 0.09, 1180);
+      checkBeaconUnlock();
     }
     lock.angle += (lock.unlocked ? 2.5 : 0.4) * dt;
 
